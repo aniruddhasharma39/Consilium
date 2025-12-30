@@ -1,2 +1,2 @@
 CARE an abbreviation for Conference Assessment and Review Engine provides a solution for the marking and assessment.
-Updates will be there soon!
+Updates will be there soon
