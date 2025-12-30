@@ -12,6 +12,7 @@ import {
 } from "react-router-dom";
 import Login from "./Login";
 import "./index.css";
+const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000";
 
 /* ----------------------------- Shared Header ----------------------------- */
 function Header({ user, onLogout }) {
@@ -81,41 +82,52 @@ function Dashboard({ events, refreshEvents }) {
       </div>
 
       <div className="space-y-4">
-        {(!events || events.length === 0) ? (
+        {!events || events.length === 0 ? (
           <div className="p-6 bg-white/80 border border-green-200 rounded-lg text-gray-600">
             No events yet. Click “Create Event” to start.
           </div>
         ) : (
           events.map((ev) => {
-            const participantsCount = Object.values(ev.participants || {}).reduce(
-              (acc, list) => acc + (list?.length || 0),
-              0
-            );
+            const participantsCount = Object.values(
+              ev.participants || {}
+            ).reduce((acc, list) => acc + (list?.length || 0), 0);
             return (
               <div
                 key={ev._id || ev.id}
                 className="flex items-center justify-between bg-white/80 border border-green-200 rounded-2xl p-5 shadow-sm"
               >
                 <div className="flex-1 pr-6">
-                  <h3 className="font-semibold text-green-700 text-lg">{ev.title}</h3>
-                  <p className="text-sm text-gray-600 mt-1">{ev.description || "No description"}</p>
-                  <p className="text-sm text-gray-500 mt-2">Date: {ev.date || "—"}</p>
+                  <h3 className="font-semibold text-green-700 text-lg">
+                    {ev.title}
+                  </h3>
+                  <p className="text-sm text-gray-600 mt-1">
+                    {ev.description || "No description"}
+                  </p>
+                  <p className="text-sm text-gray-500 mt-2">
+                    Date: {ev.date || "—"}
+                  </p>
                 </div>
 
                 <div className="flex items-center gap-8">
                   <div className="text-center">
                     <div className="text-sm text-gray-500">Tracks</div>
-                    <div className="text-lg font-semibold text-gray-800">{ev.tracks?.length || 0}</div>
+                    <div className="text-lg font-semibold text-gray-800">
+                      {ev.tracks?.length || 0}
+                    </div>
                   </div>
 
                   <div className="text-center">
                     <div className="text-sm text-gray-500">Chairs</div>
-                    <div className="text-lg font-semibold text-gray-800">{ev.sessionChairs?.length || 0}</div>
+                    <div className="text-lg font-semibold text-gray-800">
+                      {ev.sessionChairs?.length || 0}
+                    </div>
                   </div>
 
                   <div className="text-center">
                     <div className="text-sm text-gray-500">Participants</div>
-                    <div className="text-lg font-semibold text-gray-800">{participantsCount}</div>
+                    <div className="text-lg font-semibold text-gray-800">
+                      {participantsCount}
+                    </div>
                   </div>
 
                   <div>
@@ -140,7 +152,13 @@ function Dashboard({ events, refreshEvents }) {
 /* This corresponds to the large wizard you previously had. I preserved behavior.
    It supports create and edit flows depending on props passed in. */
 
-function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = null, setEvents }) {
+function CreateEvent({
+  onEventSaved,
+  events = [],
+  isEdit = false,
+  editEventId = null,
+  setEvents,
+}) {
   const navigate = useNavigate();
 
   // steps
@@ -156,7 +174,9 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
   // if editing an existing event, prefill
   const findEventToEdit = () => {
     if (!isEdit || !editEventId) return null;
-    return events.find((e) => (e._id === editEventId) || (e.id === editEventId)) || null;
+    return (
+      events.find((e) => e._id === editEventId || e.id === editEventId) || null
+    );
   };
 
   useEffect(() => {
@@ -167,15 +187,19 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
         title: ev.title || "",
         description: ev.description || "",
         date: ev.date || "",
-        tracks: (ev.tracks || []).map(t => ({ ...t })),
-        sessionChairs: (ev.sessionChairs || []).map(s => ({ ...s })),
+        tracks: (ev.tracks || []).map((t) => ({ ...t })),
+        sessionChairs: (ev.sessionChairs || []).map((s) => ({ ...s })),
         participants: ev.participants || {},
       });
       // mark completed steps heuristically
-      if (ev.title && ev.date) setCompleted(prev => prev.includes(1) ? prev : [...prev, 1]);
-      if (ev.tracks && ev.tracks.length > 0) setCompleted(prev => prev.includes(2) ? prev : [...prev, 2]);
-      if (ev.sessionChairs && ev.sessionChairs.length > 0) setCompleted(prev => prev.includes(3) ? prev : [...prev, 3]);
-      if (ev.participants && Object.keys(ev.participants).length > 0) setCompleted(prev => prev.includes(4) ? prev : [...prev, 4]);
+      if (ev.title && ev.date)
+        setCompleted((prev) => (prev.includes(1) ? prev : [...prev, 1]));
+      if (ev.tracks && ev.tracks.length > 0)
+        setCompleted((prev) => (prev.includes(2) ? prev : [...prev, 2]));
+      if (ev.sessionChairs && ev.sessionChairs.length > 0)
+        setCompleted((prev) => (prev.includes(3) ? prev : [...prev, 3]));
+      if (ev.participants && Object.keys(ev.participants).length > 0)
+        setCompleted((prev) => (prev.includes(4) ? prev : [...prev, 4]));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, editEventId]);
@@ -205,7 +229,12 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
       return;
     }
     const id = (event.tracks.length + 1).toString().padStart(3, "0");
-    const newTrack = { id, title: tTitle.trim(), description: tDesc.trim(), meetingLink: "" };
+    const newTrack = {
+      id,
+      title: tTitle.trim(),
+      description: tDesc.trim(),
+      meetingLink: "",
+    };
     setEvent((ev) => ({ ...ev, tracks: [...ev.tracks, newTrack] }));
     setTTitle("");
     setTDesc("");
@@ -255,11 +284,13 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
     if (!trackId) return alert("Please assign a track");
 
     // auto-generate password if empty
-    const realPass = password && password.trim() ? password.trim() : genAutoPassword(name);
+    const realPass =
+      password && password.trim() ? password.trim() : genAutoPassword(name);
 
     // ensure no duplicate same type per track
     const conflict = event.sessionChairs.find(
-      (c) => c.trackId === trackId && c.type.toLowerCase() === type.toLowerCase()
+      (c) =>
+        c.trackId === trackId && c.type.toLowerCase() === type.toLowerCase()
     );
     if (conflict) {
       return alert(
@@ -268,7 +299,10 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
     }
 
     const newChair = { ...chairForm, id: genChairId(), password: realPass };
-    setEvent((ev) => ({ ...ev, sessionChairs: [...ev.sessionChairs, newChair] }));
+    setEvent((ev) => ({
+      ...ev,
+      sessionChairs: [...ev.sessionChairs, newChair],
+    }));
     setChairForm({
       id: "",
       name: "",
@@ -310,7 +344,9 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
 
     setEvent((ev) => ({
       ...ev,
-      sessionChairs: ev.sessionChairs.map((c) => (c.id === id ? { ...chairForm } : c)),
+      sessionChairs: ev.sessionChairs.map((c) =>
+        c.id === id ? { ...chairForm } : c
+      ),
     }));
     setChairForm({
       id: "",
@@ -325,27 +361,10 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
 
   const deleteChair = (id) => {
     if (!confirm("Delete this chair?")) return;
-    setEvent((ev) => ({ ...ev, sessionChairs: ev.sessionChairs.filter((c) => c.id !== id) }));
-  };
-
-  const sendInvitation = async (c) => {
-    try {
-      // call backend to send mail (backend will hash password and send)
-      const res = await fetch("http://localhost:5000/api/admin/send-invite", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chair: c, eventTitle: event.title }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert("Failed to send invitation: " + (data.message || "Server error"));
-      } else {
-        alert(`Invitation (simulated) sent to ${c.name}`);
-      }
-    } catch (err) {
-      console.error("Send invite error:", err);
-      alert("Failed to send invitation, check server.");
-    }
+    setEvent((ev) => ({
+      ...ev,
+      sessionChairs: ev.sessionChairs.filter((c) => c.id !== id),
+    }));
   };
 
   const getTrackTitle = (trackId) => {
@@ -358,9 +377,17 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
     if (event.tracks.length === 0) return false;
     if (event.sessionChairs.length === 0) return false;
     for (const tr of event.tracks) {
-      const chairsForTrack = event.sessionChairs.filter((c) => c.trackId === tr.id);
+      const chairsForTrack = event.sessionChairs.filter(
+        (c) => c.trackId === tr.id
+      );
       const types = chairsForTrack.map((c) => c.type.toLowerCase());
-      if (!(chairsForTrack.length === 2 && types.includes("internal") && types.includes("external"))) {
+      if (
+        !(
+          chairsForTrack.length === 2 &&
+          types.includes("internal") &&
+          types.includes("external")
+        )
+      ) {
         return false;
       }
     }
@@ -438,8 +465,12 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
 
     setEvent((ev) => {
       const current = { ...(ev.participants || {}) };
-      if (!current[participantModalTrackId]) current[participantModalTrackId] = [];
-      current[participantModalTrackId] = [...current[participantModalTrackId], saved];
+      if (!current[participantModalTrackId])
+        current[participantModalTrackId] = [];
+      current[participantModalTrackId] = [
+        ...current[participantModalTrackId],
+        saved,
+      ];
       return { ...ev, participants: current };
     });
 
@@ -460,7 +491,9 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
     if (!confirm("Delete participant?")) return;
     setEvent((ev) => {
       const current = { ...(ev.participants || {}) };
-      current[trackId] = (current[trackId] || []).filter((p) => p.participantId !== participantId);
+      current[trackId] = (current[trackId] || []).filter(
+        (p) => p.participantId !== participantId
+      );
       return { ...ev, participants: current };
     });
   };
@@ -486,7 +519,7 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
       const existsId = evToSave.id || evToSave._id;
       if (isEdit && existsId) {
         // update the event on backend
-        const url = `http://localhost:5000/api/admin/events/${existsId}`;
+        const url = `${API_BASE}/api/admin/events/${existsId}`;
         const res = await fetch(url, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -495,10 +528,15 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || "Failed to update event");
         // reflect update
-        if (setEvents) setEvents((prev) => prev.map((p)=> (p._id===existsId || p.id===existsId ? data.event : p)));
+        if (setEvents)
+          setEvents((prev) =>
+            prev.map((p) =>
+              p._id === existsId || p.id === existsId ? data.event : p
+            )
+          );
         return { success: true, event: data.event };
       } else {
-        const res = await fetch("http://localhost:5000/api/admin/events", {
+        const res = await fetch(`${API_BASE}/api/admin/events`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(evToSave),
@@ -523,11 +561,15 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
       markCompleted(2);
       setActiveStep(3);
     } else if (activeStep === 3) {
-      if (!step3Valid) return alert("Each track must have one Internal and one External chair.");
+      if (!step3Valid)
+        return alert(
+          "Each track must have one Internal and one External chair."
+        );
       markCompleted(3);
       setActiveStep(4);
     } else if (activeStep === 4) {
-      if (!step4Valid) return alert("Please add at least one participant for every track.");
+      if (!step4Valid)
+        return alert("Please add at least one participant for every track.");
       markCompleted(4);
 
       // Save to backend: either edit or create depending on isEdit
@@ -539,7 +581,9 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
 
       const result = await saveEventToBackend(payload);
       if (!result.success) {
-        alert("Error uploading event to backend: " + (result.error || "Unknown"));
+        alert(
+          "Error uploading event to backend: " + (result.error || "Unknown")
+        );
         return;
       }
 
@@ -550,7 +594,9 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
           navigate("/");
         }, 1500);
       } else {
-        setSuccessMessage("✅ Participants added successfully! Event saved to dashboard.");
+        setSuccessMessage(
+          "✅ Participants added successfully! Event saved to dashboard."
+        );
         // push to parent list if callback exists
         if (onEventSaved) onEventSaved(result.event || payload);
         // we may keep wizard open for more steps per your previous requirement
@@ -627,7 +673,9 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
         {/* Step 1 */}
         {activeStep === 1 && (
           <div className="w-full max-w-5xl">
-            <h2 className="text-xl font-semibold text-gray-800 mb-3">Basic Details</h2>
+            <h2 className="text-xl font-semibold text-gray-800 mb-3">
+              Basic Details
+            </h2>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700">
@@ -635,7 +683,9 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
                 </label>
                 <input
                   value={event.title}
-                  onChange={(e) => setEvent({ ...event, title: e.target.value })}
+                  onChange={(e) =>
+                    setEvent({ ...event, title: e.target.value })
+                  }
                   className="w-full border border-green-200 rounded-md px-3 py-2 focus:ring-2 focus:ring-green-300"
                   placeholder="Enter event title"
                 />
@@ -647,14 +697,18 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
                 </label>
                 <textarea
                   value={event.description}
-                  onChange={(e) => setEvent({ ...event, description: e.target.value })}
+                  onChange={(e) =>
+                    setEvent({ ...event, description: e.target.value })
+                  }
                   className="w-full border border-green-200 rounded-md px-3 py-2 focus:ring-2 focus:ring-green-300"
                   rows={4}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700">Event Date *</label>
+                <label className="block text-sm font-medium text-gray-700">
+                  Event Date *
+                </label>
                 <input
                   type="date"
                   value={event.date}
@@ -672,27 +726,59 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
             <h2 className="text-xl font-semibold text-gray-800 mb-3">Tracks</h2>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700">Track Title *</label>
-                <input value={tTitle} onChange={(e) => setTTitle(e.target.value)} className="w-full border border-green-200 rounded-md px-3 py-2" placeholder="e.g. AI & ML" />
+                <label className="block text-sm font-medium text-gray-700">
+                  Track Title *
+                </label>
+                <input
+                  value={tTitle}
+                  onChange={(e) => setTTitle(e.target.value)}
+                  className="w-full border border-green-200 rounded-md px-3 py-2"
+                  placeholder="e.g. AI & ML"
+                />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700">Description *</label>
-                <textarea value={tDesc} onChange={(e) => setTDesc(e.target.value)} className="w-full border border-green-200 rounded-md px-3 py-2" rows={3} placeholder="Track scope" />
+                <label className="block text-sm font-medium text-gray-700">
+                  Description *
+                </label>
+                <textarea
+                  value={tDesc}
+                  onChange={(e) => setTDesc(e.target.value)}
+                  className="w-full border border-green-200 rounded-md px-3 py-2"
+                  rows={3}
+                  placeholder="Track scope"
+                />
               </div>
               <div className="flex gap-2">
-                <button onClick={addTrack} className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700">Add Track</button>
+                <button
+                  onClick={addTrack}
+                  className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
+                >
+                  Add Track
+                </button>
               </div>
 
               {event.tracks.length > 0 && (
                 <div className="mt-4 space-y-2">
                   {event.tracks.map((tr) => (
-                    <div key={tr.id} className="flex justify-between items-start border border-green-100 rounded-md p-3 bg-white">
+                    <div
+                      key={tr.id}
+                      className="flex justify-between items-start border border-green-100 rounded-md p-3 bg-white"
+                    >
                       <div>
-                        <p className="font-semibold text-green-700">{tr.id} — {tr.title}</p>
-                        <p className="text-sm text-gray-600">{tr.description}</p>
+                        <p className="font-semibold text-green-700">
+                          {tr.id} — {tr.title}
+                        </p>
+                        <p className="text-sm text-gray-600">
+                          {tr.description}
+                        </p>
                       </div>
                       <div className="flex flex-col items-end gap-2">
-                        <button onClick={() => deleteTrack(tr.id)} className="text-sm text-red-600 hover:underline">Delete</button>
+                        <button
+                          onClick={() => deleteTrack(tr.id)}
+                          className="text-sm text-red-600 hover:underline"
+                        >
+                          Delete
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -705,25 +791,60 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
         {/* Step 3 */}
         {activeStep === 3 && (
           <div className="max-w-4xl">
-            <h2 className="text-xl font-semibold text-gray-800 mb-3">Session Chairs</h2>
+            <h2 className="text-xl font-semibold text-gray-800 mb-3">
+              Session Chairs
+            </h2>
 
             <div className="grid sm:grid-cols-2 gap-4 mb-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700">Name *</label>
-                <input value={chairForm.name} onChange={(e) => setChairForm({ ...chairForm, name: e.target.value })} className="w-full border border-green-200 rounded-md px-3 py-2" />
+                <label className="block text-sm font-medium text-gray-700">
+                  Name *
+                </label>
+                <input
+                  value={chairForm.name}
+                  onChange={(e) =>
+                    setChairForm({ ...chairForm, name: e.target.value })
+                  }
+                  className="w-full border border-green-200 rounded-md px-3 py-2"
+                />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700">Email *</label>
-                <input value={chairForm.email} onChange={(e) => setChairForm({ ...chairForm, email: e.target.value })} className="w-full border border-green-200 rounded-md px-3 py-2" />
+                <label className="block text-sm font-medium text-gray-700">
+                  Email *
+                </label>
+                <input
+                  value={chairForm.email}
+                  onChange={(e) =>
+                    setChairForm({ ...chairForm, email: e.target.value })
+                  }
+                  className="w-full border border-green-200 rounded-md px-3 py-2"
+                />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700">Phone *</label>
-                <input value={chairForm.phone} onChange={(e) => setChairForm({ ...chairForm, phone: e.target.value })} className="w-full border border-green-200 rounded-md px-3 py-2" placeholder="10 digits" />
+                <label className="block text-sm font-medium text-gray-700">
+                  Phone *
+                </label>
+                <input
+                  value={chairForm.phone}
+                  onChange={(e) =>
+                    setChairForm({ ...chairForm, phone: e.target.value })
+                  }
+                  className="w-full border border-green-200 rounded-md px-3 py-2"
+                  placeholder="10 digits"
+                />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700">Type *</label>
-                <select value={chairForm.type} onChange={(e) => setChairForm({ ...chairForm, type: e.target.value })} className="w-full border border-green-200 rounded-md px-3 py-2">
+                <label className="block text-sm font-medium text-gray-700">
+                  Type *
+                </label>
+                <select
+                  value={chairForm.type}
+                  onChange={(e) =>
+                    setChairForm({ ...chairForm, type: e.target.value })
+                  }
+                  className="w-full border border-green-200 rounded-md px-3 py-2"
+                >
                   <option value="">Select</option>
                   <option>Internal</option>
                   <option>External</option>
@@ -731,48 +852,105 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700">Password (auto-generated if left empty)</label>
-                <input type="text" value={chairForm.password} onChange={(e) => setChairForm({ ...chairForm, password: e.target.value })} className="w-full border border-green-200 rounded-md px-3 py-2" placeholder="Leave blank to auto-generate" />
+                <label className="block text-sm font-medium text-gray-700">
+                  Password (auto-generated if left empty)
+                </label>
+                <input
+                  type="text"
+                  value={chairForm.password}
+                  onChange={(e) =>
+                    setChairForm({ ...chairForm, password: e.target.value })
+                  }
+                  className="w-full border border-green-200 rounded-md px-3 py-2"
+                  placeholder="Leave blank to auto-generate"
+                />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700">Assign Track *</label>
-                <select value={chairForm.trackId} onChange={(e) => setChairForm({ ...chairForm, trackId: e.target.value })} className="w-full border border-green-200 rounded-md px-3 py-2">
+                <label className="block text-sm font-medium text-gray-700">
+                  Assign Track *
+                </label>
+                <select
+                  value={chairForm.trackId}
+                  onChange={(e) =>
+                    setChairForm({ ...chairForm, trackId: e.target.value })
+                  }
+                  className="w-full border border-green-200 rounded-md px-3 py-2"
+                >
                   <option value="">Select Track</option>
-                  {event.tracks.map((tr) => <option key={tr.id} value={tr.id}>{tr.title}</option>)}
+                  {event.tracks.map((tr) => (
+                    <option key={tr.id} value={tr.id}>
+                      {tr.title}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
 
             <div className="flex gap-2 mb-4">
               {chairForm.id ? (
-                <button onClick={updateChair} className="px-4 py-2 bg-yellow-500 text-white rounded-md">Update Chair</button>
+                <button
+                  onClick={updateChair}
+                  className="px-4 py-2 bg-yellow-500 text-white rounded-md"
+                >
+                  Update Chair
+                </button>
               ) : (
-                <button onClick={addChair} className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700">Add Chair</button>
+                <button
+                  onClick={addChair}
+                  className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
+                >
+                  Add Chair
+                </button>
               )}
             </div>
 
             {!step3Valid && event.sessionChairs.length > 0 && (
               <div className="p-3 bg-red-50 border border-red-100 text-red-700 rounded-md mb-4">
-                ⚠ Each track must have exactly one Internal and one External chair.
+                ⚠ Each track must have exactly one Internal and one External
+                chair.
               </div>
             )}
 
             {event.sessionChairs.length > 0 && (
               <div className="space-y-2">
                 {event.sessionChairs.map((c) => (
-                  <div key={c.id} className="flex justify-between items-start border border-green-100 rounded-md p-3 bg-white">
+                  <div
+                    key={c.id}
+                    className="flex justify-between items-start border border-green-100 rounded-md p-3 bg-white"
+                  >
                     <div>
-                      <p className="font-semibold text-green-700">{c.id} • {c.name} <span className="text-sm text-gray-500">({c.type})</span></p>
-                      <p className="text-sm text-gray-600">Email: {c.email} • Phone: {c.phone}</p>
-                      <p className="text-sm text-gray-500">Track: {getTrackTitle(c.trackId)}</p>
+                      <p className="font-semibold text-green-700">
+                        {c.id} • {c.name}{" "}
+                        <span className="text-sm text-gray-500">
+                          ({c.type})
+                        </span>
+                      </p>
+                      <p className="text-sm text-gray-600">
+                        Email: {c.email} • Phone: {c.phone}
+                      </p>
+                      <p className="text-sm text-gray-500">
+                        Track: {getTrackTitle(c.trackId)}
+                      </p>
                     </div>
                     <div className="flex flex-col items-end gap-2">
                       <div className="flex gap-2">
-                        <button onClick={() => editChair(c.id)} className="text-sm text-blue-600 hover:underline">Edit</button>
-                        <button onClick={() => deleteChair(c.id)} className="text-sm text-red-600 hover:underline">Delete</button>
+                        <button
+                          onClick={() => editChair(c.id)}
+                          className="text-sm text-blue-600 hover:underline"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => deleteChair(c.id)}
+                          className="text-sm text-red-600 hover:underline"
+                        >
+                          Delete
+                        </button>
                       </div>
-                      <button onClick={() => sendInvitation(c)} className="text-sm bg-green-50 px-3 py-1 rounded-md border border-green-100">Send Invitation</button>
+                      <span className="text-xs text-green-600">
+                        ✔ Invitation sent on save
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -784,7 +962,9 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
         {/* Step 4 Participants */}
         {activeStep === 4 && (
           <div className="max-w-5xl">
-            <h2 className="text-xl font-semibold text-gray-800 mb-3">Participants</h2>
+            <h2 className="text-xl font-semibold text-gray-800 mb-3">
+              Participants
+            </h2>
 
             {event.tracks.length === 0 && (
               <div className="p-4 bg-yellow-50 border border-yellow-100 rounded-md text-yellow-700">
@@ -794,24 +974,46 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
 
             <div className="space-y-3 mt-4">
               {event.tracks.map((tr) => {
-                const participantsForTrack = (event.participants || {})[tr.id] || [];
-                const chairsForTrack = event.sessionChairs.filter((c) => c.trackId === tr.id);
-                const internal = chairsForTrack.find((c) => c.type.toLowerCase() === "internal");
-                const external = chairsForTrack.find((c) => c.type.toLowerCase() === "external");
+                const participantsForTrack =
+                  (event.participants || {})[tr.id] || [];
+                const chairsForTrack = event.sessionChairs.filter(
+                  (c) => c.trackId === tr.id
+                );
+                const internal = chairsForTrack.find(
+                  (c) => c.type.toLowerCase() === "internal"
+                );
+                const external = chairsForTrack.find(
+                  (c) => c.type.toLowerCase() === "external"
+                );
 
                 return (
-                  <details key={tr.id} className="group border border-green-100 rounded-md bg-white" >
+                  <details
+                    key={tr.id}
+                    className="group border border-green-100 rounded-md bg-white"
+                  >
                     <summary className="flex items-center justify-between px-4 py-3 cursor-pointer">
                       <div>
-                        <div className="font-semibold text-green-700">{tr.id} — {tr.title}</div>
-                        <div className="text-sm text-gray-600">{tr.description}</div>
+                        <div className="font-semibold text-green-700">
+                          {tr.id} — {tr.title}
+                        </div>
+                        <div className="text-sm text-gray-600">
+                          {tr.description}
+                        </div>
                         <div className="text-sm text-gray-500 mt-1">
-                          Chairs: {internal ? internal.name + " (Internal)" : "—"}, {external ? external.name + " (External)" : "—"}
+                          Chairs:{" "}
+                          {internal ? internal.name + " (Internal)" : "—"},{" "}
+                          {external ? external.name + " (External)" : "—"}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <button onClick={(e) => { e.preventDefault(); openParticipantModal(tr.id); }} className="px-3 py-2 bg-green-600 text-white rounded-md text-sm hover:bg-green-700">
+                        <button
+                          onClick={(e) => {
+                            e.preventDefault();
+                            openParticipantModal(tr.id);
+                          }}
+                          className="px-3 py-2 bg-green-600 text-white rounded-md text-sm hover:bg-green-700"
+                        >
                           Add Participant
                         </button>
                       </div>
@@ -819,38 +1021,73 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
 
                     <div className="px-4 pb-4">
                       {participantsForTrack.length === 0 ? (
-                        <div className="py-4 text-gray-600">No participants yet for this track.</div>
+                        <div className="py-4 text-gray-600">
+                          No participants yet for this track.
+                        </div>
                       ) : (
                         <div className="space-y-2 mt-3">
                           {participantsForTrack.map((p) => (
-                            <div key={p.participantId} className="flex justify-between items-start border border-green-50 rounded-md p-3 bg-green-50/30">
+                            <div
+                              key={p.participantId}
+                              className="flex justify-between items-start border border-green-50 rounded-md p-3 bg-green-50/30"
+                            >
                               <div>
-                                <p className="font-semibold text-green-700">{p.participantId} • {p.presenterName}</p>
-                                <p className="text-sm text-gray-700">{p.paperTitle}</p>
-                                <p className="text-sm text-gray-600 mt-1">Mode: {p.mode} • Email: {p.email} • Phone: {p.phone}</p>
-                                <p className="text-xs text-gray-500 mt-1">File: {p.fileName}</p>
+                                <p className="font-semibold text-green-700">
+                                  {p.participantId} • {p.presenterName}
+                                </p>
+                                <p className="text-sm text-gray-700">
+                                  {p.paperTitle}
+                                </p>
+                                <p className="text-sm text-gray-600 mt-1">
+                                  Mode: {p.mode} • Email: {p.email} • Phone:{" "}
+                                  {p.phone}
+                                </p>
+                                <p className="text-xs text-gray-500 mt-1">
+                                  File: {p.fileName}
+                                </p>
                               </div>
                               <div className="flex flex-col items-end gap-2">
                                 <div className="flex gap-2">
-                                  <button onClick={() => {
-                                    // populate modal with participant data for edit
-                                    setParticipantModalTrackId(tr.id);
-                                    setPForm({
-                                      id: p.participantId,
-                                      presenterName: p.presenterName,
-                                      paperTitle: p.paperTitle,
-                                      file: p.file,
-                                      fileName: p.fileName,
-                                      mode: p.mode,
-                                      email: p.email,
-                                      phone: p.phone,
-                                    });
-                                    setParticipantModalOpen(true);
-                                  }} className="text-sm text-blue-600 hover:underline">Edit</button>
+                                  <button
+                                    onClick={() => {
+                                      // populate modal with participant data for edit
+                                      setParticipantModalTrackId(tr.id);
+                                      setPForm({
+                                        id: p.participantId,
+                                        presenterName: p.presenterName,
+                                        paperTitle: p.paperTitle,
+                                        file: p.file,
+                                        fileName: p.fileName,
+                                        mode: p.mode,
+                                        email: p.email,
+                                        phone: p.phone,
+                                      });
+                                      setParticipantModalOpen(true);
+                                    }}
+                                    className="text-sm text-blue-600 hover:underline"
+                                  >
+                                    Edit
+                                  </button>
 
-                                  <button onClick={() => deleteParticipant(tr.id, p.participantId)} className="text-sm text-red-600 hover:underline">Delete</button>
+                                  <button
+                                    onClick={() =>
+                                      deleteParticipant(tr.id, p.participantId)
+                                    }
+                                    className="text-sm text-red-600 hover:underline"
+                                  >
+                                    Delete
+                                  </button>
                                 </div>
-                                <button onClick={() => alert("Preview not implemented - file stored in local state.")} className="text-sm bg-white px-3 py-1 rounded-md border border-green-100">Preview</button>
+                                <button
+                                  onClick={() =>
+                                    alert(
+                                      "Preview not implemented - file stored in local state."
+                                    )
+                                  }
+                                  className="text-sm bg-white px-3 py-1 rounded-md border border-green-100"
+                                >
+                                  Preview
+                                </button>
                               </div>
                             </div>
                           ))}
@@ -885,40 +1122,79 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
         {participantModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-green-100/60 backdrop-blur-sm px-4">
             <div className="relative w-full max-w-2xl bg-white/95 border border-green-200 rounded-2xl shadow-xl p-6">
-              <h3 className="text-lg font-semibold text-gray-800 mb-3">Add Participant — Track {participantModalTrackId}</h3>
+              <h3 className="text-lg font-semibold text-gray-800 mb-3">
+                Add Participant — Track {participantModalTrackId}
+              </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Participant ID</label>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Participant ID
+                  </label>
                   <div className="mt-1 text-sm text-gray-800 font-semibold">
                     {pForm.id || genParticipantId(participantModalTrackId)}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Presenter Name *</label>
-                  <input value={pForm.presenterName} onChange={(e)=>setPForm({...pForm,presenterName:e.target.value})} className="w-full border border-green-200 rounded-md px-3 py-2" />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Paper Title *</label>
-                  <input value={pForm.paperTitle} onChange={(e)=>setPForm({...pForm,paperTitle:e.target.value})} className="w-full border border-green-200 rounded-md px-3 py-2" />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Research Paper (PDF / DOCX) *</label>
-                  <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e)=>{
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      setPForm({...pForm, file, fileName: file.name});
+                  <label className="block text-sm font-medium text-gray-700">
+                    Presenter Name *
+                  </label>
+                  <input
+                    value={pForm.presenterName}
+                    onChange={(e) =>
+                      setPForm({ ...pForm, presenterName: e.target.value })
                     }
-                  }} className="w-full" />
-                  {pForm.fileName && <div className="text-xs text-gray-500 mt-1">{pForm.fileName}</div>}
+                    className="w-full border border-green-200 rounded-md px-3 py-2"
+                  />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Presentation Mode *</label>
-                  <select value={pForm.mode} onChange={(e)=>setPForm({...pForm,mode:e.target.value})} className="w-full border border-green-200 rounded-md px-3 py-2">
+                  <label className="block text-sm font-medium text-gray-700">
+                    Paper Title *
+                  </label>
+                  <input
+                    value={pForm.paperTitle}
+                    onChange={(e) =>
+                      setPForm({ ...pForm, paperTitle: e.target.value })
+                    }
+                    className="w-full border border-green-200 rounded-md px-3 py-2"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Research Paper (PDF / DOCX) *
+                  </label>
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        setPForm({ ...pForm, file, fileName: file.name });
+                      }
+                    }}
+                    className="w-full"
+                  />
+                  {pForm.fileName && (
+                    <div className="text-xs text-gray-500 mt-1">
+                      {pForm.fileName}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Presentation Mode *
+                  </label>
+                  <select
+                    value={pForm.mode}
+                    onChange={(e) =>
+                      setPForm({ ...pForm, mode: e.target.value })
+                    }
+                    className="w-full border border-green-200 rounded-md px-3 py-2"
+                  >
                     <option value="">Select</option>
                     <option>Online</option>
                     <option>Offline</option>
@@ -926,25 +1202,55 @@ function CreateEvent({ onEventSaved, events = [], isEdit = false, editEventId = 
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Presenter Email *</label>
-                  <input value={pForm.email} onChange={(e)=>setPForm({...pForm,email:e.target.value})} className="w-full border border-green-200 rounded-md px-3 py-2" />
+                  <label className="block text-sm font-medium text-gray-700">
+                    Presenter Email *
+                  </label>
+                  <input
+                    value={pForm.email}
+                    onChange={(e) =>
+                      setPForm({ ...pForm, email: e.target.value })
+                    }
+                    className="w-full border border-green-200 rounded-md px-3 py-2"
+                  />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Presenter Phone *</label>
-                  <input value={pForm.phone} onChange={(e)=>setPForm({...pForm,phone:e.target.value})} className="w-full border border-green-200 rounded-md px-3 py-2" placeholder="10 digits" />
+                  <label className="block text-sm font-medium text-gray-700">
+                    Presenter Phone *
+                  </label>
+                  <input
+                    value={pForm.phone}
+                    onChange={(e) =>
+                      setPForm({ ...pForm, phone: e.target.value })
+                    }
+                    className="w-full border border-green-200 rounded-md px-3 py-2"
+                    placeholder="10 digits"
+                  />
                 </div>
               </div>
 
               {/* modal footer: Save Participant bottom-right inside modal */}
               <div className="mt-6 flex justify-end gap-3">
-                <button onClick={()=>{ setParticipantModalOpen(false); }} className="px-4 py-2 rounded-md border border-green-100">Cancel</button>
-                <button onClick={()=>{ addParticipant(); }} className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700">Save Participant</button>
+                <button
+                  onClick={() => {
+                    setParticipantModalOpen(false);
+                  }}
+                  className="px-4 py-2 rounded-md border border-green-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    addParticipant();
+                  }}
+                  className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
+                >
+                  Save Participant
+                </button>
               </div>
             </div>
           </div>
         )}
-
       </section>
     </div>
   );
@@ -962,25 +1268,33 @@ function EventDetails({ events, setEvents }) {
   const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
 
   useEffect(() => {
-    const ev = events.find((e) => (e._id === id) || (e.id === id));
+    const ev = events.find((e) => e._id === id || e.id === id);
     if (ev) {
       setLocal({
         ...ev,
         participants: ev.participants || {},
-        tracks: (ev.tracks || []).map((t) => ({ ...t, meetingLink: t.meetingLink || "" })),
+        tracks: (ev.tracks || []).map((t) => ({
+          ...t,
+          meetingLink: t.meetingLink || "",
+        })),
       });
     } else {
       // Attempt to fetch single event from backend (if the list wasn't complete)
       (async () => {
         try {
-          const res = await fetch(`http://localhost:5000/api/admin/events/${encodeURIComponent(id)}`);
+          const res = await fetch(
+            `${API_BASE}/api/admin/events/${encodeURIComponent(id)}`
+          );
           if (res.ok) {
             const data = await res.json();
             if (data.success) {
               setLocal({
                 ...data.event,
                 participants: data.event.participants || {},
-                tracks: (data.event.tracks || []).map((t) => ({ ...t, meetingLink: t.meetingLink || "" })),
+                tracks: (data.event.tracks || []).map((t) => ({
+                  ...t,
+                  meetingLink: t.meetingLink || "",
+                })),
               });
             }
           }
@@ -998,7 +1312,12 @@ function EventDetails({ events, setEvents }) {
           <div className="p-6 bg-white/80 border border-green-200 rounded-lg">
             <p className="text-gray-600">Event not found.</p>
             <div className="mt-3">
-              <button onClick={() => navigate("/")} className="px-4 py-2 bg-green-600 text-white rounded-md">Back to Dashboard</button>
+              <button
+                onClick={() => navigate("/")}
+                className="px-4 py-2 bg-green-600 text-white rounded-md"
+              >
+                Back to Dashboard
+              </button>
             </div>
           </div>
         </div>
@@ -1010,7 +1329,9 @@ function EventDetails({ events, setEvents }) {
   const updateTrackMeeting = (trackId, url) => {
     setLocal((l) => ({
       ...l,
-      tracks: l.tracks.map((t) => (t.id === trackId ? { ...t, meetingLink: url } : t)),
+      tracks: l.tracks.map((t) =>
+        t.id === trackId ? { ...t, meetingLink: url } : t
+      ),
     }));
   };
 
@@ -1031,10 +1352,12 @@ function EventDetails({ events, setEvents }) {
   const updateLocalToGlobal = async () => {
     // Validation: for any track, if any participant is online, meetingLink must be present
     for (const tr of local.tracks) {
-      const parts = (local.participants?.[tr.id]) || [];
-      const hasOnline = parts.some(p => p.mode === "Online");
+      const parts = local.participants?.[tr.id] || [];
+      const hasOnline = parts.some((p) => p.mode === "Online");
       if (hasOnline && (!tr.meetingLink || !tr.meetingLink.trim())) {
-        alert(`Track ${tr.id} (${tr.title}) must have a meeting link because it has online participants.`);
+        alert(
+          `Track ${tr.id} (${tr.title}) must have a meeting link because it has online participants.`
+        );
         openMeetingModal(tr.id);
         return false;
       }
@@ -1043,18 +1366,25 @@ function EventDetails({ events, setEvents }) {
     try {
       // Save to backend (PUT)
       const idToSave = local._id || local.id;
-      const res = await fetch(`http://localhost:5000/api/admin/events/${encodeURIComponent(idToSave)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(local),
-      });
+      const res = await fetch(
+        `${API_BASE}/api/admin/events/${encodeURIComponent(idToSave)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(local),
+        }
+      );
       const data = await res.json();
       if (!res.ok) {
         alert("Save failed: " + (data.message || "Server error"));
         return false;
       }
       // update parent list
-      setEvents(prev => prev.map(e => ((e._id === idToSave || e.id === idToSave) ? data.event : e)));
+      setEvents((prev) =>
+        prev.map((e) =>
+          e._id === idToSave || e.id === idToSave ? data.event : e
+        )
+      );
       setSaveConfirmOpen(true);
       setTimeout(() => setSaveConfirmOpen(false), 1800);
       return true;
@@ -1074,13 +1404,25 @@ function EventDetails({ events, setEvents }) {
     <div className="flex-1 p-6 overflow-auto">
       <div className="flex items-start justify-between mb-6">
         <div>
-          <h2 className="text-2xl font-semibold text-gray-800">{local.title}</h2>
+          <h2 className="text-2xl font-semibold text-gray-800">
+            {local.title}
+          </h2>
           <p className="text-sm text-gray-600">{local.description}</p>
           <p className="text-sm text-gray-500 mt-1">Date: {local.date}</p>
         </div>
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate("/")} className="px-4 py-2 rounded-md border">Back to Dashboard</button>
-          <button onClick={updateLocalToGlobal} className="px-4 py-2 bg-green-600 text-white rounded-md">Save All Changes</button>
+          <button
+            onClick={() => navigate("/")}
+            className="px-4 py-2 rounded-md border"
+          >
+            Back to Dashboard
+          </button>
+          <button
+            onClick={updateLocalToGlobal}
+            className="px-4 py-2 bg-green-600 text-white rounded-md"
+          >
+            Save All Changes
+          </button>
         </div>
       </div>
 
@@ -1093,19 +1435,50 @@ function EventDetails({ events, setEvents }) {
 
           <div className="space-y-3">
             {local.tracks.map((tr) => (
-              <details key={tr.id} className="group border border-green-100 rounded-xl bg-gradient-to-r from-white to-green-50/40">
+              <details
+                key={tr.id}
+                className="group border border-green-100 rounded-xl bg-gradient-to-r from-white to-green-50/40"
+              >
                 <summary className="flex items-center justify-between px-4 py-3 cursor-pointer">
                   <div>
-                    <div className="font-semibold text-green-700">{tr.id} — {tr.title}</div>
-                    <div className="text-sm text-gray-600">{tr.description}</div>
+                    <div className="font-semibold text-green-700">
+                      {tr.id} — {tr.title}
+                    </div>
+                    <div className="text-sm text-gray-600">
+                      {tr.description}
+                    </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <div className="text-sm text-gray-600">{tr.meetingLink ? "Link set" : "No link"}</div>
-                    <button onClick={(e)=>{ e.preventDefault(); openMeetingModal(tr.id); }} className="px-3 py-1 bg-green-600 text-white rounded-md text-sm">Add / Edit Meeting Link</button>
+                    <div className="text-sm text-gray-600">
+                      {tr.meetingLink ? "Link set" : "No link"}
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.preventDefault();
+                        openMeetingModal(tr.id);
+                      }}
+                      className="px-3 py-1 bg-green-600 text-white rounded-md text-sm"
+                    >
+                      Add / Edit Meeting Link
+                    </button>
                   </div>
                 </summary>
                 <div className="px-4 pb-4">
-                  <div className="text-sm text-gray-700 mt-2">Meeting Link: {tr.meetingLink ? <a href={tr.meetingLink} target="_blank" rel="noreferrer" className="text-green-700 hover:underline">{tr.meetingLink}</a> : <span className="text-gray-500">Not set</span>}</div>
+                  <div className="text-sm text-gray-700 mt-2">
+                    Meeting Link:{" "}
+                    {tr.meetingLink ? (
+                      <a
+                        href={tr.meetingLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-green-700 hover:underline"
+                      >
+                        {tr.meetingLink}
+                      </a>
+                    ) : (
+                      <span className="text-gray-500">Not set</span>
+                    )}
+                  </div>
                 </div>
               </details>
             ))}
@@ -1114,22 +1487,45 @@ function EventDetails({ events, setEvents }) {
 
         {/* Session Chairs grouped by track */}
         <section className="bg-white/95 border border-green-100 rounded-2xl p-4">
-          <h3 className="font-semibold text-lg text-gray-800 mb-3">Session Chairs</h3>
+          <h3 className="font-semibold text-lg text-gray-800 mb-3">
+            Session Chairs
+          </h3>
           <div className="space-y-3">
             {local.tracks.map((tr) => {
-              const chairs = (local.sessionChairs || []).filter(c => c.trackId === tr.id);
+              const chairs = (local.sessionChairs || []).filter(
+                (c) => c.trackId === tr.id
+              );
               return (
-                <div key={tr.id} className="border border-green-50 rounded-md p-3 bg-white">
-                  <div className="font-semibold text-green-700">{tr.id} — {tr.title}</div>
+                <div
+                  key={tr.id}
+                  className="border border-green-50 rounded-md p-3 bg-white"
+                >
+                  <div className="font-semibold text-green-700">
+                    {tr.id} — {tr.title}
+                  </div>
                   <div className="mt-2 grid sm:grid-cols-2 gap-2">
                     {chairs.length === 0 ? (
-                      <div className="text-sm text-gray-600">No chairs assigned.</div>
+                      <div className="text-sm text-gray-600">
+                        No chairs assigned.
+                      </div>
                     ) : (
-                      chairs.map(c => (
-                        <div key={c.id} className="p-2 border border-green-100 rounded-md">
-                          <div className="font-medium text-gray-800">{c.name} <span className="text-sm text-gray-500">({c.type})</span></div>
-                          <div className="text-sm text-gray-600">Email: {c.email}</div>
-                          <div className="text-sm text-gray-600">Phone: {c.phone}</div>
+                      chairs.map((c) => (
+                        <div
+                          key={c.id}
+                          className="p-2 border border-green-100 rounded-md"
+                        >
+                          <div className="font-medium text-gray-800">
+                            {c.name}{" "}
+                            <span className="text-sm text-gray-500">
+                              ({c.type})
+                            </span>
+                          </div>
+                          <div className="text-sm text-gray-600">
+                            Email: {c.email}
+                          </div>
+                          <div className="text-sm text-gray-600">
+                            Phone: {c.phone}
+                          </div>
                         </div>
                       ))
                     )}
@@ -1142,35 +1538,68 @@ function EventDetails({ events, setEvents }) {
 
         {/* Participants grouped by track */}
         <section className="bg-white/95 border border-green-100 rounded-2xl p-4">
-          <h3 className="font-semibold text-lg text-gray-800 mb-3">Participants</h3>
+          <h3 className="font-semibold text-lg text-gray-800 mb-3">
+            Participants
+          </h3>
           <div className="space-y-3">
             {local.tracks.map((tr) => {
               const parts = (local.participants || {})[tr.id] || [];
               return (
-                <details key={tr.id} className="group border border-green-100 rounded-xl bg-white">
+                <details
+                  key={tr.id}
+                  className="group border border-green-100 rounded-xl bg-white"
+                >
                   <summary className="flex items-center justify-between px-4 py-3 cursor-pointer">
                     <div>
-                      <div className="font-semibold text-green-700">{tr.id} — {tr.title}</div>
-                      <div className="text-sm text-gray-600">{tr.description}</div>
+                      <div className="font-semibold text-green-700">
+                        {tr.id} — {tr.title}
+                      </div>
+                      <div className="text-sm text-gray-600">
+                        {tr.description}
+                      </div>
                     </div>
-                    <div className="text-sm text-gray-600">{parts.length} participant(s)</div>
+                    <div className="text-sm text-gray-600">
+                      {parts.length} participant(s)
+                    </div>
                   </summary>
 
                   <div className="px-4 pb-4 space-y-2">
                     {parts.length === 0 ? (
-                      <div className="py-3 text-gray-600">No participants in this track.</div>
+                      <div className="py-3 text-gray-600">
+                        No participants in this track.
+                      </div>
                     ) : (
-                      parts.map(p => (
-                        <div key={p.participantId} className="flex justify-between items-start border border-green-50 rounded-md p-3 bg-green-50/40">
+                      parts.map((p) => (
+                        <div
+                          key={p.participantId}
+                          className="flex justify-between items-start border border-green-50 rounded-md p-3 bg-green-50/40"
+                        >
                           <div>
-                            <div className="font-semibold text-green-700">{p.participantId} • {p.presenterName}</div>
-                            <div className="text-sm text-gray-700">{p.paperTitle}</div>
-                            <div className="text-sm text-gray-600 mt-1">Mode: {p.mode} • Email: {p.email} • Phone: {p.phone}</div>
-                            <div className="text-xs text-gray-500 mt-1">File: {p.fileName || "—"}</div>
+                            <div className="font-semibold text-green-700">
+                              {p.participantId} • {p.presenterName}
+                            </div>
+                            <div className="text-sm text-gray-700">
+                              {p.paperTitle}
+                            </div>
+                            <div className="text-sm text-gray-600 mt-1">
+                              Mode: {p.mode} • Email: {p.email} • Phone:{" "}
+                              {p.phone}
+                            </div>
+                            <div className="text-xs text-gray-500 mt-1">
+                              File: {p.fileName || "—"}
+                            </div>
                             {p.mode === "Online" && (
                               <div className="mt-2 text-sm">
-                                Meeting Link: {tr.meetingLink ? (
-                                  <a className="text-green-700 hover:underline" href={tr.meetingLink} target="_blank" rel="noreferrer">{tr.meetingLink}</a>
+                                Meeting Link:{" "}
+                                {tr.meetingLink ? (
+                                  <a
+                                    className="text-green-700 hover:underline"
+                                    href={tr.meetingLink}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    {tr.meetingLink}
+                                  </a>
                                 ) : (
                                   <span className="text-red-600">Not set</span>
                                 )}
@@ -1180,15 +1609,36 @@ function EventDetails({ events, setEvents }) {
 
                           <div className="flex flex-col items-end gap-2">
                             <div className="flex gap-2">
-                              <button onClick={() => alert("Edit participant not implemented in details view")} className="text-sm text-blue-600 hover:underline">Edit</button>
-                              <button onClick={() => {
-                                if (!confirm("Delete participant?")) return;
-                                setLocal(l => {
-                                  const current = { ...(l.participants || {}) };
-                                  current[tr.id] = (current[tr.id] || []).filter(pp => pp.participantId !== p.participantId);
-                                  return { ...l, participants: current };
-                                });
-                              }} className="text-sm text-red-600 hover:underline">Delete</button>
+                              <button
+                                onClick={() =>
+                                  alert(
+                                    "Edit participant not implemented in details view"
+                                  )
+                                }
+                                className="text-sm text-blue-600 hover:underline"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => {
+                                  if (!confirm("Delete participant?")) return;
+                                  setLocal((l) => {
+                                    const current = {
+                                      ...(l.participants || {}),
+                                    };
+                                    current[tr.id] = (
+                                      current[tr.id] || []
+                                    ).filter(
+                                      (pp) =>
+                                        pp.participantId !== p.participantId
+                                    );
+                                    return { ...l, participants: current };
+                                  });
+                                }}
+                                className="text-sm text-red-600 hover:underline"
+                              >
+                                Delete
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -1206,11 +1656,32 @@ function EventDetails({ events, setEvents }) {
       {meetingModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-green-100/60 backdrop-blur-sm px-4">
           <div className="w-full max-w-lg bg-white/95 border border-green-200 rounded-2xl p-6 shadow-xl">
-            <h3 className="text-lg font-semibold mb-3">Meeting Link — Track {meetingModalTrackId}</h3>
-            <input value={meetingUrl} onChange={(e)=>setMeetingUrl(e.target.value)} placeholder="https://zoom.us/..." className="w-full border border-green-200 rounded-md px-3 py-2 mb-3" />
+            <h3 className="text-lg font-semibold mb-3">
+              Meeting Link — Track {meetingModalTrackId}
+            </h3>
+            <input
+              value={meetingUrl}
+              onChange={(e) => setMeetingUrl(e.target.value)}
+              placeholder="https://zoom.us/..."
+              className="w-full border border-green-200 rounded-md px-3 py-2 mb-3"
+            />
             <div className="flex justify-end gap-3">
-              <button onClick={()=>{ setMeetingModalOpen(false); setMeetingModalTrackId(null); setMeetingUrl(""); }} className="px-4 py-2 rounded-md border">Cancel</button>
-              <button onClick={saveMeetingFromModal} className="px-4 py-2 bg-green-600 text-white rounded-md">Save</button>
+              <button
+                onClick={() => {
+                  setMeetingModalOpen(false);
+                  setMeetingModalTrackId(null);
+                  setMeetingUrl("");
+                }}
+                className="px-4 py-2 rounded-md border"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveMeetingFromModal}
+                className="px-4 py-2 bg-green-600 text-white rounded-md"
+              >
+                Save
+              </button>
             </div>
           </div>
         </div>
@@ -1220,14 +1691,21 @@ function EventDetails({ events, setEvents }) {
       {saveConfirmOpen && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-green-100/60 backdrop-blur-sm px-4">
           <div className="bg-white/95 border border-green-200 rounded-xl p-6 shadow-xl">
-            <div className="text-green-700 font-semibold text-lg">✅ Changes saved successfully!</div>
+            <div className="text-green-700 font-semibold text-lg">
+              ✅ Changes saved successfully!
+            </div>
           </div>
         </div>
       )}
 
       {/* Fixed Save All (bottom-right) */}
       <div className="fixed bottom-6 right-6 z-50">
-        <button onClick={updateLocalToGlobal} className="px-6 py-3 bg-green-600 text-white rounded-lg font-semibold shadow-md">Save All Changes</button>
+        <button
+          onClick={updateLocalToGlobal}
+          className="px-6 py-3 bg-green-600 text-white rounded-lg font-semibold shadow-md"
+        >
+          Save All Changes
+        </button>
       </div>
     </div>
   );
@@ -1250,7 +1728,9 @@ function HeaderSC({ user, onLogout }) {
             <span className="text-green-500">R</span>
             <span className="text-green-400">E</span>
           </h1>
-          <span className="text-sm text-gray-600">Conference Assessment and Review Engine</span>
+          <span className="text-sm text-gray-600">
+            Conference Assessment and Review Engine
+          </span>
         </div>
 
         <div className="relative">
@@ -1264,8 +1744,12 @@ function HeaderSC({ user, onLogout }) {
               {user?.name ? user.name[0].toUpperCase() : "S"}
             </div>
             <div className="hidden sm:flex flex-col text-left">
-              <span className="text-sm font-semibold">{user?.name || "Session Chair"}</span>
-              <span className="text-xs text-green-700">{user?.email || ""}</span>
+              <span className="text-sm font-semibold">
+                {user?.name || "Session Chair"}
+              </span>
+              <span className="text-xs text-green-700">
+                {user?.email || ""}
+              </span>
             </div>
           </button>
 
@@ -1297,13 +1781,20 @@ function ProfileCard({ chair, onLogout }) {
           {chair.name ? chair.name[0].toUpperCase() : "S"}
         </div>
         <div className="flex-1">
-          <div className="text-lg font-semibold text-gray-800">{chair.name}</div>
+          <div className="text-lg font-semibold text-gray-800">
+            {chair.name}
+          </div>
           <div className="text-sm text-gray-600">Role: Session Chair</div>
           <div className="text-sm text-gray-600">Email: {chair.email}</div>
-          <div className="text-sm text-gray-600">Phone: {chair.phone || "—"}</div>
+          <div className="text-sm text-gray-600">
+            Phone: {chair.phone || "—"}
+          </div>
         </div>
         <div>
-          <button onClick={onLogout} className="px-3 py-2 rounded-md border text-red-600 hover:bg-red-50">
+          <button
+            onClick={onLogout}
+            className="px-3 py-2 rounded-md border text-red-600 hover:bg-red-50"
+          >
             Logout
           </button>
         </div>
@@ -1327,44 +1818,87 @@ function TrackCard({
     <div className="w-full mt-6 px-6">
       <div className="bg-white/95 border border-green-100 rounded-2xl p-4">
         <div className="flex items-start justify-between">
-          <div className="flex-1 pr-6 cursor-pointer" onClick={onToggleCollapse}>
-            <div className="text-xl font-semibold text-green-700">{track.id} — {track.title}</div>
-            <div className="text-sm text-gray-600 mt-1">{track.description}</div>
-            <div className="text-sm text-gray-500 mt-2">
-              Chairs: {chairs.internal ? `${chairs.internal.name} (Internal)` : "—"}, {chairs.external ? `${chairs.external.name} (External)` : "—"}
+          <div
+            className="flex-1 pr-6 cursor-pointer"
+            onClick={onToggleCollapse}
+          >
+            <div className="text-xl font-semibold text-green-700">
+              {track.id} — {track.title}
             </div>
-            <div className="text-sm text-gray-500 mt-1">Submissions: {totalSubs}</div>
+            <div className="text-sm text-gray-600 mt-1">
+              {track.description}
+            </div>
+            <div className="text-sm text-gray-500 mt-2">
+              Chairs:{" "}
+              {chairs.internal ? `${chairs.internal.name} (Internal)` : "—"},{" "}
+              {chairs.external ? `${chairs.external.name} (External)` : "—"}
+            </div>
+            <div className="text-sm text-gray-500 mt-1">
+              Submissions: {totalSubs}
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <button onClick={onToggleCollapse} className="px-3 py-2 border rounded-md text-sm text-green-700 hover:bg-green-50">
+            <button
+              onClick={onToggleCollapse}
+              className="px-3 py-2 border rounded-md text-sm text-green-700 hover:bg-green-50"
+            >
               {collapsed ? "Collapse" : "Expand"}
             </button>
-            <button onClick={onStartAssessment} className="px-3 py-2 bg-green-600 text-white rounded-md">Start Assessment</button>
+            <button
+              onClick={onStartAssessment}
+              className="px-3 py-2 bg-green-600 text-white rounded-md"
+            >
+              Start Assessment
+            </button>
           </div>
         </div>
 
         {/* expanded content */}
         {!collapsed && (
           <div className="mt-4 border-t pt-4 space-y-3">
-            {(!participants || participants.length === 0) ? (
+            {!participants || participants.length === 0 ? (
               <div className="text-gray-600">No participants assigned yet.</div>
             ) : (
               <div className="space-y-2">
                 {participants.map((p, idx) => (
-                  <div key={p.participantId} className="flex items-center justify-between p-3 rounded-md bg-green-50/40 border border-green-50">
+                  <div
+                    key={p.participantId}
+                    className="flex items-center justify-between p-3 rounded-md bg-green-50/40 border border-green-50"
+                  >
                     <div>
-                      <div className="font-semibold text-green-700">{p.participantId} • {p.presenterName}</div>
-                      <div className="text-sm text-gray-700">{p.paperTitle}</div>
-                      <div className="text-sm text-gray-600">Mode: {p.mode} • Email: {p.email}</div>
+                      <div className="font-semibold text-green-700">
+                        {p.participantId} • {p.presenterName}
+                      </div>
+                      <div className="text-sm text-gray-700">
+                        {p.paperTitle}
+                      </div>
+                      <div className="text-sm text-gray-600">
+                        Mode: {p.mode} • Email: {p.email}
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-2">
                       <div className="flex flex-col text-xs text-gray-600">
-                        <button onClick={() => onReorderParticipant(idx, idx - 1)} className="px-2 py-1 rounded border">↑</button>
-                        <button onClick={() => onReorderParticipant(idx, idx + 1)} className="px-2 py-1 rounded border mt-1">↓</button>
+                        <button
+                          onClick={() => onReorderParticipant(idx, idx - 1)}
+                          className="px-2 py-1 rounded border"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          onClick={() => onReorderParticipant(idx, idx + 1)}
+                          className="px-2 py-1 rounded border mt-1"
+                        >
+                          ↓
+                        </button>
                       </div>
-                      <button onClick={() => onOpenParticipant(idx)} className="px-3 py-2 bg-white border rounded-md text-sm">Assess</button>
+                      <button
+                        onClick={() => onOpenParticipant(idx)}
+                        className="px-3 py-2 bg-white border rounded-md text-sm"
+                      >
+                        Assess
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -1404,7 +1938,9 @@ function AssessmentModal({
     const p = participants[index];
     setForm({
       present: p?.present !== undefined ? p.present : true,
-      criteria: p?.assessment?.criteria ? [...p.assessment.criteria] : [0, 0, 0, 0, 0],
+      criteria: p?.assessment?.criteria
+        ? [...p.assessment.criteria]
+        : [0, 0, 0, 0, 0],
       notes: p?.assessment?.notes || "",
     });
   }, [participants, index]);
@@ -1423,10 +1959,14 @@ function AssessmentModal({
   const total = form.criteria.reduce((a, b) => a + Number(b || 0), 0);
 
   const handleNext = async (action = "next") => {
-    await onSaveAndNext(index, {
-      present: form.present,
-      assessment: { criteria: form.criteria, total, notes: form.notes || "" },
-    }, action);
+    await onSaveAndNext(
+      index,
+      {
+        present: form.present,
+        assessment: { criteria: form.criteria, total, notes: form.notes || "" },
+      },
+      action
+    );
 
     if (action === "next") {
       const next = Math.min(index + 1, participants.length - 1);
@@ -1443,37 +1983,81 @@ function AssessmentModal({
       <div className="w-full max-w-3xl bg-white/95 border border-green-200 rounded-2xl p-6 shadow-xl">
         <div className="flex items-start justify-between mb-4">
           <div>
-            <div className="text-lg font-semibold text-gray-800">{p.participantId} — {p.presenterName}</div>
+            <div className="text-lg font-semibold text-gray-800">
+              {p.participantId} — {p.presenterName}
+            </div>
             <div className="text-sm text-gray-600">{p.paperTitle}</div>
-            <div className="text-sm text-gray-500 mt-1">Mode: {p.mode} • Email: {p.email}</div>
+            <div className="text-sm text-gray-500 mt-1">
+              Mode: {p.mode} • Email: {p.email}
+            </div>
           </div>
-          <div className="text-sm text-gray-600">Track: {track?.title || "—"}</div>
+          <div className="text-sm text-gray-600">
+            Track: {track?.title || "—"}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div>
             <label className="block text-sm text-gray-700">Presence</label>
             <div className="mt-2 flex items-center gap-4">
-              <label className={`px-3 py-1 rounded-md border ${form.present ? "bg-green-100 border-green-300" : ""}`}>
-                <input type="checkbox" checked={form.present} onChange={(e) => setForm({ ...form, present: e.target.checked })} /> Present
+              <label
+                className={`px-3 py-1 rounded-md border ${
+                  form.present ? "bg-green-100 border-green-300" : ""
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={form.present}
+                  onChange={(e) =>
+                    setForm({ ...form, present: e.target.checked })
+                  }
+                />{" "}
+                Present
               </label>
-              <button onClick={() => { onScheduleToLast(index); }} className="px-3 py-1 border rounded-md text-sm">Schedule to last</button>
+              <button
+                onClick={() => {
+                  onScheduleToLast(index);
+                }}
+                className="px-3 py-1 border rounded-md text-sm"
+              >
+                Schedule to last
+              </button>
             </div>
           </div>
 
           <div>
-            <label className="block text-sm text-gray-700">Notes (optional)</label>
-            <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="w-full border border-green-200 rounded-md px-3 py-2" rows={3} />
+            <label className="block text-sm text-gray-700">
+              Notes (optional)
+            </label>
+            <textarea
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              className="w-full border border-green-200 rounded-md px-3 py-2"
+              rows={3}
+            />
           </div>
         </div>
 
         <div className="mb-4">
           <div className="text-sm text-gray-700 mb-2">Scoring (each 0–10)</div>
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-            {["Criteria 1","Criteria 2","Criteria 3","Criteria 4","Criteria 5"].map((label, i) => (
+            {[
+              "Criteria 1",
+              "Criteria 2",
+              "Criteria 3",
+              "Criteria 4",
+              "Criteria 5",
+            ].map((label, i) => (
               <div key={i} className="flex flex-col items-center">
                 <div className="text-sm text-gray-600 mb-1">{label}</div>
-                <input type="number" min={0} max={10} value={form.criteria[i]} onChange={(e) => setCriteria(i, e.target.value)} className="w-20 text-center border border-green-200 rounded-md px-2 py-1" />
+                <input
+                  type="number"
+                  min={0}
+                  max={10}
+                  value={form.criteria[i]}
+                  onChange={(e) => setCriteria(i, e.target.value)}
+                  className="w-20 text-center border border-green-200 rounded-md px-2 py-1"
+                />
                 <div className="text-xs text-gray-500 mt-1">/10</div>
               </div>
             ))}
@@ -1481,15 +2065,41 @@ function AssessmentModal({
         </div>
 
         <div className="mb-4">
-          <div className="text-sm text-gray-700">Total: <span className="font-semibold text-green-700">{total}</span> / 50</div>
+          <div className="text-sm text-gray-700">
+            Total: <span className="font-semibold text-green-700">{total}</span>{" "}
+            / 50
+          </div>
         </div>
 
         <div className="flex justify-between items-center">
-          <div className="text-sm text-gray-500">Participant {index + 1} of {participants.length}</div>
+          <div className="text-sm text-gray-500">
+            Participant {index + 1} of {participants.length}
+          </div>
           <div className="flex gap-3">
-            <button onClick={() => { handleNext("exit"); }} className="px-4 py-2 border rounded-md">Exit</button>
-            <button onClick={() => { handleNext("schedule"); }} className="px-4 py-2 border rounded-md">Schedule to last</button>
-            <button onClick={() => { handleNext("next"); }} className="px-4 py-2 bg-green-600 text-white rounded-md">Next Participant</button>
+            <button
+              onClick={() => {
+                handleNext("exit");
+              }}
+              className="px-4 py-2 border rounded-md"
+            >
+              Exit
+            </button>
+            <button
+              onClick={() => {
+                handleNext("schedule");
+              }}
+              className="px-4 py-2 border rounded-md"
+            >
+              Schedule to last
+            </button>
+            <button
+              onClick={() => {
+                handleNext("next");
+              }}
+              className="px-4 py-2 bg-green-600 text-white rounded-md"
+            >
+              Next Participant
+            </button>
           </div>
         </div>
       </div>
@@ -1517,7 +2127,9 @@ function SessionChairConsole({}) {
       setLoading(true);
       let email = storedEmail;
       if (!email) {
-        email = window.prompt("Enter your session chair email to load your console:");
+        email = window.prompt(
+          "Enter your session chair email to load your console:"
+        );
         if (!email) {
           setError("No email provided.");
           setLoading(false);
@@ -1527,7 +2139,9 @@ function SessionChairConsole({}) {
       }
 
       try {
-        const res = await fetch(`http://localhost:5000/api/session/${encodeURIComponent(email)}`);
+        const res = await fetch(
+          `${API_BASE}/api/session/${encodeURIComponent(email)}`
+        );
         const data = await res.json();
         if (!res.ok || !data.success) {
           setError(data.message || "Failed to load session data.");
@@ -1537,7 +2151,9 @@ function SessionChairConsole({}) {
 
         setChair(data.chair || {});
         setTrack(data.track || {});
-        setParticipants(Array.isArray(data.participants) ? data.participants : []);
+        setParticipants(
+          Array.isArray(data.participants) ? data.participants : []
+        );
         setError(null);
       } catch (err) {
         console.error("Failed loading session data:", err);
@@ -1563,7 +2179,8 @@ function SessionChairConsole({}) {
   };
 
   const startAssessment = () => {
-    if (!participants || participants.length === 0) return alert("No participants to assess.");
+    if (!participants || participants.length === 0)
+      return alert("No participants to assess.");
     setAssessmentIndex(0);
     setAssessmentOpen(true);
   };
@@ -1591,9 +2208,23 @@ function SessionChairConsole({}) {
     if (!chair || !chair.eventId) return;
     try {
       const eventId = chair.eventId;
-      const evRes = await fetch(`http://localhost:5000/api/admin/events`);
-      const evData = await evRes.json();
-      const ev = evData.find(e => (e._id === eventId) || (e.id === eventId));
+      await fetch(
+        `${API_BASE}/api/admin/events/${encodeURIComponent(eventId)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            participants: {
+              [track.id]: arr.map((p) => {
+                const cp = { ...p };
+                delete cp.file;
+                return cp;
+              }),
+            },
+          }),
+        }
+      );
+
       if (!ev) {
         console.warn("Event not found while saving participants.");
         return;
@@ -1602,18 +2233,23 @@ function SessionChairConsole({}) {
         ...ev,
         participants: {
           ...(ev.participants || {}),
-          [track.id]: arr.map(p => {
+          [track.id]: arr.map((p) => {
             const cp = { ...p };
-            if (cp.file) { cp.file = undefined; }
+            if (cp.file) {
+              cp.file = undefined;
+            }
             return cp;
           }),
         },
       };
-      const putRes = await fetch(`http://localhost:5000/api/admin/events/${encodeURIComponent(eventId)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newEv),
-      });
+      const putRes = await fetch(
+        `${API_BASE}/api/admin/events/${encodeURIComponent(eventId)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newEv),
+        }
+      );
       if (!putRes.ok) {
         const data = await putRes.json();
         console.error("Failed saving participants:", data);
@@ -1623,9 +2259,17 @@ function SessionChairConsole({}) {
     }
   };
 
-  const saveAssessmentAndProceed = async (idx, assessmentObj, action = "next") => {
+  const saveAssessmentAndProceed = async (
+    idx,
+    assessmentObj,
+    action = "next"
+  ) => {
     const arr = [...participants];
-    arr[idx] = { ...arr[idx], present: assessmentObj.present, assessment: assessmentObj.assessment };
+    arr[idx] = {
+      ...arr[idx],
+      present: assessmentObj.present,
+      assessment: assessmentObj.assessment,
+    };
     setParticipants(arr);
 
     if (action === "schedule") {
@@ -1649,7 +2293,9 @@ function SessionChairConsole({}) {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-green-50 via-green-100 to-green-200">
-        <div className="p-6 bg-white/90 rounded-xl border border-green-100 shadow">Loading session chair console…</div>
+        <div className="p-6 bg-white/90 rounded-xl border border-green-100 shadow">
+          Loading session chair console…
+        </div>
       </div>
     );
   }
@@ -1661,8 +2307,21 @@ function SessionChairConsole({}) {
           <div className="text-red-600 font-semibold mb-2">Error</div>
           <div className="text-gray-700 mb-4">{error}</div>
           <div className="flex gap-2">
-            <button onClick={() => window.location.reload()} className="px-3 py-2 bg-green-600 text-white rounded">Retry</button>
-            <button onClick={() => { localStorage.removeItem("care_user_email"); navigate("/login"); }} className="px-3 py-2 border rounded text-red-600">Back to Login</button>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-3 py-2 bg-green-600 text-white rounded"
+            >
+              Retry
+            </button>
+            <button
+              onClick={() => {
+                localStorage.removeItem("care_user_email");
+                navigate("/login");
+              }}
+              className="px-3 py-2 border rounded text-red-600"
+            >
+              Back to Login
+            </button>
           </div>
         </div>
       </div>
@@ -1670,18 +2329,27 @@ function SessionChairConsole({}) {
   }
 
   const chairsDisplay = {
-    internal: (chair && chair.type && chair.type.toLowerCase() === "internal") ? chair : null,
+    internal:
+      chair && chair.type && chair.type.toLowerCase() === "internal"
+        ? chair
+        : null,
     external: null,
   };
 
   return (
     <div className="min-h-screen bg-linear-to-br from-green-50 via-green-100 to-green-200 text-gray-800">
-      <HeaderSC user={{ name: chair?.name || "Session Chair", email: chair?.email }} onLogout={handleLogout} />
+      <HeaderSC
+        user={{ name: chair?.name || "Session Chair", email: chair?.email }}
+        onLogout={handleLogout}
+      />
       <ProfileCard chair={chair} onLogout={handleLogout} />
 
       <TrackCard
         track={track || { id: "—", title: "No Track", description: "—" }}
-        chairs={{ internal: chairsDisplay.internal, external: chairsDisplay.external }}
+        chairs={{
+          internal: chairsDisplay.internal,
+          external: chairsDisplay.external,
+        }}
         participants={participants}
         collapsed={collapsed}
         onToggleCollapse={() => {
@@ -1701,9 +2369,28 @@ function SessionChairConsole({}) {
         <aside className="fixed left-4 top-40 w-44 bg-white/95 border border-green-100 rounded-lg p-3 shadow">
           <div className="flex flex-col gap-2">
             <div className="text-sm font-semibold text-gray-700">Actions</div>
-            <button onClick={() => startAssessment()} className="px-2 py-2 bg-green-600 text-white rounded-md text-sm">Start Assessment</button>
-            <button onClick={() => { alert("Future: Manage schedule"); }} className="px-2 py-2 border rounded-md text-sm">Manage Schedule</button>
-            <button onClick={() => { alert("Future: Reports"); }} className="px-2 py-2 border rounded-md text-sm">Reports</button>
+            <button
+              onClick={() => startAssessment()}
+              className="px-2 py-2 bg-green-600 text-white rounded-md text-sm"
+            >
+              Start Assessment
+            </button>
+            <button
+              onClick={() => {
+                alert("Future: Manage schedule");
+              }}
+              className="px-2 py-2 border rounded-md text-sm"
+            >
+              Manage Schedule
+            </button>
+            <button
+              onClick={() => {
+                alert("Future: Reports");
+              }}
+              className="px-2 py-2 border rounded-md text-sm"
+            >
+              Reports
+            </button>
           </div>
         </aside>
       )}
@@ -1734,8 +2421,7 @@ function SessionChairConsole({}) {
 function AppRoutes({ events, setEvents, refreshEvents }) {
   const location = useLocation();
   const hideHeader =
-   location.pathname === "/login" ||
-   location.pathname.startsWith("/session");
+    location.pathname === "/login" || location.pathname.startsWith("/session");
   const [user, setUser] = useState({ name: "Admin", role: "admin" });
 
   const navigate = useNavigate();
@@ -1745,7 +2431,10 @@ function AppRoutes({ events, setEvents, refreshEvents }) {
     const role = localStorage.getItem("care_user_role");
     const email = localStorage.getItem("care_user_email");
     if (role === "sessionChair") {
-      setUser({ name: email?.split("@")?.[0] || "SessionChair", role: "sessionChair" });
+      setUser({
+        name: email?.split("@")?.[0] || "SessionChair",
+        role: "sessionChair",
+      });
     } else {
       setUser({ name: "Admin", role: "admin" });
     }
@@ -1762,21 +2451,53 @@ function AppRoutes({ events, setEvents, refreshEvents }) {
     <div className="min-h-screen bg-linear-to-br from-green-50 via-green-100 to-green-200 text-gray-800 flex flex-col">
       {!hideHeader && <Header user={user} onLogout={handleLogout} />}
 
-    
-        <Routes>
-          <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route path="/login" element={<Login />} />
+      <Routes>
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
-          <Route path="/dashboard" element={<Dashboard events={events} refreshEvents={refreshEvents} />} />
-          <Route path="/create" element={<CreateEvent onEventSaved={(ev)=>{ setEvents((prev)=> [ev, ...prev]); }} events={events} setEvents={setEvents} />} />
-          <Route path="/event/:id" element={<EventDetails events={events} setEvents={setEvents} />} />
-          <Route path="/edit/:id" element={<CreateEvent onEventSaved={(ev)=>{ setEvents((prev)=> prev); }} events={events} isEdit={true} editEventId={null} setEvents={setEvents} />} />
+        <Route path="/login" element={<Login />} />
 
-          <Route path="/session" element={<SessionChairConsole />} />
+        <Route
+          path="/dashboard"
+          element={<Dashboard events={events} refreshEvents={refreshEvents} />}
+        />
+        <Route
+          path="/create"
+          element={
+            <CreateEvent
+              onEventSaved={(ev) => {
+                setEvents((prev) => [ev, ...prev]);
+              }}
+              events={events}
+              setEvents={setEvents}
+            />
+          }
+        />
+        <Route
+          path="/event/:id"
+          element={<EventDetails events={events} setEvents={setEvents} />}
+        />
+        <Route
+          path="/edit/:id"
+          element={
+            <CreateEvent
+              onEventSaved={(ev) => {
+                setEvents((prev) => prev);
+              }}
+              events={events}
+              isEdit={true}
+              editEventId={null}
+              setEvents={setEvents}
+            />
+          }
+        />
 
-          <Route path="*" element={<Dashboard events={events} refreshEvents={refreshEvents} />} />
-        </Routes>
-    
+        <Route path="/session" element={<SessionChairConsole />} />
+
+        <Route
+          path="*"
+          element={<Dashboard events={events} refreshEvents={refreshEvents} />}
+        />
+      </Routes>
     </div>
   );
 }
@@ -1788,56 +2509,34 @@ export default function App() {
 
   // fetch events from backend on load
   const fetchEventsFromBackend = async () => {
-    try {
-      const res = await fetch("http://localhost:5000/api/admin/events");
-      if (!res.ok) {
-        console.warn("Failed to fetch events from backend, falling back to localStorage.");
-        // fallback to local storage if necessary
-        const raw = localStorage.getItem("care_events_v1");
-        if (raw) {
-          setEvents(JSON.parse(raw));
-        } else {
-          setEvents([]);
-        }
-        return;
-      }
-      const data = await res.json();
-      // server returns { success: true, events: [...] } or an array
-      if (data.success && data.events) {
-        setEvents(data.events);
-      } else if (Array.isArray(data)) {
-        setEvents(data);
-      } else {
-        setEvents(data.events || []);
-      }
-    } catch (err) {
-      console.error("Error fetching events:", err);
-      const raw = localStorage.getItem("care_events_v1");
-      if (raw) {
-        try { setEvents(JSON.parse(raw)); } catch {}
-      } else {
-        setEvents([]);
-      }
-    } finally {
-      setLoadingEvents(false);
-    }
-  };
+  try {
+    const res = await fetch(`${API_BASE}/api/admin/events`);
+    const data = await res.json();
 
+    if (res.ok && data.success && Array.isArray(data.events)) {
+      setEvents(data.events);
+    } else {
+      console.error("Unexpected response shape:", data);
+      setEvents([]);
+    }
+  } catch (err) {
+    console.error("Error fetching events:", err);
+    setEvents([]);
+  } finally {
+    setLoadingEvents(false);
+  }
+};
   useEffect(() => {
     fetchEventsFromBackend();
   }, []);
 
-  // keep localStorage as a fallback (don't remove)
-  useEffect(() => {
-    try {
-      localStorage.setItem("care_events_v1", JSON.stringify(events));
-    } catch {}
-  }, [events]);
-
   return (
     <BrowserRouter>
-      <AppRoutes events={events} setEvents={setEvents} refreshEvents={fetchEventsFromBackend} />
+      <AppRoutes
+        events={events}
+        setEvents={setEvents}
+        refreshEvents={fetchEventsFromBackend}
+      />
     </BrowserRouter>
   );
 }
-
