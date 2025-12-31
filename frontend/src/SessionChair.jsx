@@ -107,7 +107,7 @@ export default function SessionChairConsole() {
   const [showProfile, setShowProfile] = useState(false);
   const [error, setError] = useState(null);
 
-  const email = localStorage.getItem(EMAIL_KEY);
+  const email = sessionStorage.getItem(EMAIL_KEY);
 
   /* ========== LOAD SESSION FROM ATLAS ========== */
   const loadSession = async () => {
@@ -181,8 +181,8 @@ export default function SessionChairConsole() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem(EMAIL_KEY);
-    localStorage.removeItem("care_user_role");
+    sessionStorage.removeItem(EMAIL_KEY);
+    sessionStorage.removeItem("care_user_role");
     navigate("/login");
   };
 

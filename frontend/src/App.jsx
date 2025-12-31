@@ -2119,41 +2119,31 @@ function SessionChairConsole({}) {
   const [assessmentIndex, setAssessmentIndex] = useState(0);
   const [error, setError] = useState(null);
 
-  const EMAIL_KEY = "care_user_email";
-  const storedEmail = localStorage.getItem(EMAIL_KEY) || null;
+  const storedEmail = sessionStorage.getItem("care_email");
 
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      let email = storedEmail;
-      if (!email) {
-        email = window.prompt(
-          "Enter your session chair email to load your console:"
-        );
-        if (!email) {
-          setError("No email provided.");
-          setLoading(false);
-          return;
-        }
-        localStorage.setItem(EMAIL_KEY, email);
-      }
+    if (!storedEmail) {
+      setError("Session expired. Please login again.");
+      setLoading(false);
+      return;
+    }
 
+    const load = async () => {
       try {
         const res = await fetch(
-          `${API_BASE}/api/session/${encodeURIComponent(email)}`
+          `http://localhost:5000/api/session/${encodeURIComponent(storedEmail)}`
         );
+
         const data = await res.json();
+
         if (!res.ok || !data.success) {
           setError(data.message || "Failed to load session data.");
-          setLoading(false);
           return;
         }
 
         setChair(data.chair || {});
         setTrack(data.track || {});
-        setParticipants(
-          Array.isArray(data.participants) ? data.participants : []
-        );
+        setParticipants(Array.isArray(data.participants) ? data.participants : []);
         setError(null);
       } catch (err) {
         console.error("Failed loading session data:", err);
@@ -2165,6 +2155,7 @@ function SessionChairConsole({}) {
 
     load();
   }, []);
+
 
   const handleLogout = () => {
     localStorage.removeItem(EMAIL_KEY);

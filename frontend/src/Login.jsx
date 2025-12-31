@@ -8,6 +8,40 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState("password"); // password | otp
+  const [otp, setOtp] = useState(["", "", "", ""]);
+  const [otpVerified, setOtpVerified] = useState(false);
+
+  const sendOtp = async () => {
+  if (!email) {
+    alert("Please enter your email first.");
+    return;
+  }
+
+  try {
+    const res = await fetch("http://localhost:5000/api/auth/send-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+
+    const data = await res.json();
+
+    // ❌ EMAIL NOT FOUND OR ADMIN RESTRICTION
+    if (!res.ok || !data.success) {
+      alert(data.message || "No user found with this email.");
+      return; // ⛔ STOP HERE
+    }
+
+    // ✅ OTP SENT
+    alert("OTP sent to your registered email.");
+  } catch (err) {
+    console.error("Send OTP error:", err);
+    alert("Server error while sending OTP.");
+  }
+};
+
+
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -45,6 +79,64 @@ export default function Login() {
     }
   };
 
+  const verifyOtp = async (otpValue) => {
+  try {
+    const res = await fetch("http://localhost:5000/api/auth/verify-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email,
+        otp: otpValue,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!data.success) {
+      return false;
+    }
+
+    // success
+    setOtpVerified(true);
+    sessionStorage.setItem("care_role", data.role);
+    sessionStorage.setItem("care_email", email);
+
+    setTimeout(() => {
+      navigate(data.role === "admin" ? "/dashboard" : "/session");
+    }, 700);
+
+    return true;
+  } catch (err) {
+    console.error("Verify OTP error:", err);
+    return false;
+  }
+};
+
+const handleOtpChange = async (e, index) => {
+  const val = e.target.value.replace(/\D/, "");
+  if (!val) return;
+
+  const newOtp = [...otp];
+  newOtp[index] = val;
+  setOtp(newOtp);
+
+  // move to next box
+  if (e.target.nextSibling) {
+    e.target.nextSibling.focus();
+  }
+
+  const otpValue = newOtp.join("");
+  if (otpValue.length === 4) {
+    const ok = await verifyOtp(otpValue);
+    if (!ok) {
+      alert("❌ Invalid OTP");
+      setOtp(["", "", "", ""]);
+    }
+  }
+};
+
+
+
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-green-50 via-green-100 to-green-200 px-4">
       <div className="w-full max-w-xl bg-white/90 backdrop-blur-md border border-green-200 rounded-2xl shadow-xl p-10">
@@ -76,7 +168,7 @@ export default function Login() {
               placeholder="Enter your email"
             />
           </div>
-
+          {mode === "password" && (
           <div>
             <label className="block text-gray-700 font-semibold mb-2">
               Password
@@ -89,19 +181,64 @@ export default function Login() {
               className="w-full px-4 py-2 border border-green-300 rounded-lg focus:ring-2 focus:ring-green-400 focus:outline-none"
               placeholder="Enter your password"
             />
-          </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className={`w-full py-3 rounded-lg font-bold text-white transition ${
-              loading
-                ? "bg-green-400 cursor-not-allowed"
-                : "bg-green-600 hover:bg-green-700"
-            }`}
-          >
-            {loading ? "Logging in..." : "Login"}
-          </button>
+            {/* FORGOT PASSWORD LINK — EXACT POSITION */}
+            <div className="mt-2 text-right text-sm">
+              <button
+                type="button"
+                onClick={() => setMode("otp")}
+                className="text-green-600 hover:underline"
+              >
+                Forgot password?
+              </button>
+            </div>
+          </div>
+        )}
+
+
+      {mode === "password" && (
+      <button
+        type="submit"
+        disabled={loading}
+        className={`w-full py-3 rounded-lg font-bold text-white transition ${
+          loading
+            ? "bg-green-400 cursor-not-allowed"
+            : "bg-green-600 hover:bg-green-700"
+        }`}
+      >
+        {loading ? "Logging in..." : "Login"}
+      </button>
+    )}
+
+    {mode === "otp" && (
+      <>
+        {/* SEND OTP BUTTON */}
+        <button
+          type="button"
+          onClick={sendOtp}   // function you already know
+          className="w-full py-3 rounded-lg font-bold text-white bg-green-600 hover:bg-green-700"
+        >
+          Send OTP
+        </button>
+
+        {/* OTP INPUTS — SAME CARD, NO SIZE CHANGE */}
+        <div className="flex justify-between gap-3 mt-6">
+          {otp.map((digit, i) => (
+            <input
+              key={i}
+              maxLength={1}
+              value={digit}
+              onChange={(e) => handleOtpChange(e, i)}
+              className={`w-14 h-14 text-center text-xl font-semibold rounded-lg border-2 transition-all
+                ${otpVerified ? "border-green-500" : "border-gray-300"}
+              `}
+            />
+          ))}
+        </div>
+      </>
+    )}
+
+
         </form>
 
         {/* Footer */}
