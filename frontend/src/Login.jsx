@@ -26,16 +26,17 @@ export default function Login() {
         return;
       }
 
-      if (data.role === "admin") {
-        localStorage.setItem("care_user_role", "admin");
-        alert("✅ Logged in as Admin");
-        navigate("/dashboard");
-      } else if (data.role === "sessionChair") {
-        localStorage.setItem("care_user_role", "sessionChair");
-        localStorage.setItem("care_user_email", email);
-        alert("✅ Logged in as Session Chair");
-        navigate("/session");
-      }
+    if (data.role === "admin") {
+      sessionStorage.setItem("care_role", "admin");
+      navigate("/dashboard");
+    }
+
+    if (data.role === "sessionChair") {
+      sessionStorage.setItem("care_role", "sessionChair");
+      sessionStorage.setItem("care_email", email);
+      navigate("/session");
+    }
+
     } catch (err) {
       console.error("Login error:", err);
       alert("⚠️ Server connection failed");
