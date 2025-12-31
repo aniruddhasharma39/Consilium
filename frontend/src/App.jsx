@@ -2418,6 +2418,7 @@ function SessionChairConsole({}) {
 /* IMPORTANT: useLocation() must be used inside BrowserRouter context, so
    we create AppRoutes which uses that hook and is rendered inside BrowserRouter.
 */
+
 function AppRoutes({ events, setEvents, refreshEvents }) {
   const location = useLocation();
   const hideHeader =
@@ -2447,57 +2448,92 @@ function AppRoutes({ events, setEvents, refreshEvents }) {
     navigate("/login");
   };
 
+  function ProtectedRoute({ children, allowedRoles }) {
+  const role = sessionStorage.getItem("care_role");
+
+  if (!role) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (allowedRoles && !allowedRoles.includes(role)) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return children;
+}
+
+
   return (
     <div className="min-h-screen bg-linear-to-br from-green-50 via-green-100 to-green-200 text-gray-800 flex flex-col">
       {!hideHeader && <Header user={user} onLogout={handleLogout} />}
 
       <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+  {/* ENTRY POINT */}
+  <Route path="/" element={<Navigate to="/login" replace />} />
 
-        <Route path="/login" element={<Login />} />
+  {/* LOGIN */}
+  <Route path="/login" element={<Login />} />
 
-        <Route
-          path="/dashboard"
-          element={<Dashboard events={events} refreshEvents={refreshEvents} />}
-        />
-        <Route
-          path="/create"
-          element={
-            <CreateEvent
-              onEventSaved={(ev) => {
-                setEvents((prev) => [ev, ...prev]);
-              }}
-              events={events}
-              setEvents={setEvents}
-            />
-          }
-        />
-        <Route
-          path="/event/:id"
-          element={<EventDetails events={events} setEvents={setEvents} />}
-        />
-        <Route
-          path="/edit/:id"
-          element={
-            <CreateEvent
-              onEventSaved={(ev) => {
-                setEvents((prev) => prev);
-              }}
-              events={events}
-              isEdit={true}
-              editEventId={null}
-              setEvents={setEvents}
-            />
-          }
-        />
+  {/* ADMIN ROUTES */}
+  <Route
+    path="/dashboard"
+    element={
+      <ProtectedRoute allowedRoles={["admin"]}>
+        <Dashboard events={events} refreshEvents={refreshEvents} />
+      </ProtectedRoute>
+    }
+  />
 
-        <Route path="/session" element={<SessionChairConsole />} />
-
-        <Route
-          path="*"
-          element={<Dashboard events={events} refreshEvents={refreshEvents} />}
+  <Route
+    path="/create"
+    element={
+      <ProtectedRoute allowedRoles={["admin"]}>
+        <CreateEvent
+          onEventSaved={(ev) => setEvents((prev) => [ev, ...prev])}
+          events={events}
+          setEvents={setEvents}
         />
-      </Routes>
+      </ProtectedRoute>
+    }
+  />
+
+  <Route
+    path="/event/:id"
+    element={
+      <ProtectedRoute allowedRoles={["admin"]}>
+        <EventDetails events={events} setEvents={setEvents} />
+      </ProtectedRoute>
+    }
+  />
+
+  <Route
+    path="/edit/:id"
+    element={
+      <ProtectedRoute allowedRoles={["admin"]}>
+        <CreateEvent
+          onEventSaved={() => {}}
+          events={events}
+          isEdit={true}
+          setEvents={setEvents}
+        />
+      </ProtectedRoute>
+    }
+  />
+
+  {/* SESSION CHAIR ROUTE */}
+  <Route
+    path="/session"
+    element={
+      <ProtectedRoute allowedRoles={["sessionChair"]}>
+        <SessionChairConsole />
+      </ProtectedRoute>
+    }
+  />
+
+  {/* FALLBACK */}
+  <Route path="*" element={<Navigate to="/login" replace />} />
+</Routes>
+
     </div>
   );
 }
