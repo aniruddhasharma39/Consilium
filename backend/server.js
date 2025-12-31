@@ -54,10 +54,15 @@ const EventSchema = new mongoose.Schema(
 
 const SessionChair = mongoose.model("SessionChair", SessionChairSchema);
 const Event = mongoose.model("Event", EventSchema);
+const otpStore = new Map(); // email -> { otp, expiresAt }
+
 
 /* ------------------------------- Utilities ------------------------------- */
 const hashPassword = (password) =>
   crypto.createHash("sha256").update(password).digest("hex");
+const generateOTP = () =>
+  Math.floor(1000 + Math.random() * 9000).toString();
+
 
 /* ------------------------------- Routes -------------------------------- */
 
@@ -135,6 +140,94 @@ app.post("/api/login", async (req, res) => {
     res.status(500).json({ success: false });
   }
 });
+
+app.post("/api/auth/send-otp", async (req, res) => {
+  const { email } = req.body;
+
+  if (email === "admin@csit.in") {
+    return res.json({
+      success: false,
+      message: "Contact admin to reset password.",
+    });
+  }
+
+  const chair = await SessionChair.findOne({ email });
+  if (!chair) {
+    return res.status(404).json({
+      success: false,
+      message: "Email not registered",
+    });
+  }
+
+  const otp = generateOTP();
+  const expiresAt = Date.now() + 5 * 60 * 1000; // 5 minutes
+
+  otpStore.set(email, { otp, expiresAt });
+
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: process.env.MAIL_USER,
+      pass: process.env.MAIL_PASS,
+    },
+  });
+
+  await transporter.sendMail({
+    from: `"CARE Support" <${process.env.MAIL_USER}>`,
+    to: email,
+    subject: "CARE Login OTP",
+    html: `
+      <p>Hello,</p>
+      <p>Your <b>CARE login OTP</b> is:</p>
+      <h2 style="letter-spacing:4px">${otp}</h2>
+      <p>This OTP is valid for <b>5 minutes</b>.</p>
+      <p>If you did not request this, please ignore this email.</p>
+      <br/>
+      <p>— CARE Support Team</p>
+    `,
+  });
+
+  res.json({ success: true, message: "OTP sent to email" });
+});
+app.post("/api/auth/verify-otp", async (req, res) => {
+  const { email, otp } = req.body;
+
+  const record = otpStore.get(email);
+  if (!record) {
+    return res.status(400).json({ success: false, message: "OTP expired" });
+  }
+
+  if (Date.now() > record.expiresAt) {
+    otpStore.delete(email);
+    return res.status(400).json({ success: false, message: "OTP expired" });
+  }
+
+  if (record.otp !== otp) {
+    return res.status(401).json({ success: false, message: "Invalid OTP" });
+  }
+
+  otpStore.delete(email);
+
+  // ADMIN CHECK
+  if (email === "admin@csit.in") {
+    return res.json({ success: true, role: "admin" });
+  }
+
+  const chair = await SessionChair.findOne({ email });
+  if (!chair) {
+    return res.status(404).json({ success: false });
+  }
+
+  res.json({
+    success: true,
+    role: "sessionChair",
+    chair: {
+      email: chair.email,
+      eventId: chair.eventId,
+    },
+  });
+});
+
 
 /* 3️⃣ Admin: Update Event (SAFE MERGE – NO DATA LOSS) */
 app.put("/api/admin/events/:id", async (req, res) => {
