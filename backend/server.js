@@ -159,6 +159,8 @@ app.post("/api/auth/send-otp", async (req, res) => {
     });
   }
 
+ 
+
   const otp = generateOTP();
   const expiresAt = Date.now() + 5 * 60 * 1000; // 5 minutes
 
@@ -226,6 +228,54 @@ app.post("/api/auth/verify-otp", async (req, res) => {
       eventId: chair.eventId,
     },
   });
+});
+
+ app.post("/api/session/submit", async (req, res) => {
+  const { eventId, trackId, chairEmail } = req.body;
+
+  if (!eventId || !trackId || !chairEmail) {
+    return res.status(400).json({
+      success: false,
+      message: "Missing eventId, trackId or chairEmail",
+    });
+  }
+
+  try {
+    const event = await Event.findById(eventId);
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    // ✅ CORRECT: tracks is an ARRAY, use _id
+    const track = event.tracks.find(
+      (t) => String(t._id) === String(trackId)
+    );
+
+    if (!track) {
+      return res.status(404).json({
+        success: false,
+        message: "Track not found",
+      });
+    }
+
+    // 🔒 LOCK SUBMISSION
+    track.submitted = true;
+    track.submittedAt = new Date();
+    track.submittedBy = chairEmail;
+
+    await event.save();
+
+    return res.json({ success: true });
+  } catch (err) {
+    console.error("FINAL SUBMIT ERROR:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
 });
 
 

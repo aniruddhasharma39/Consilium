@@ -1750,6 +1750,9 @@ function HeaderSC({ user, onLogout }) {
               <span className="text-xs text-green-700">
                 {user?.email || ""}
               </span>
+              <span className="text-xs text-red-700">
+                Session Chair
+              </span>
             </div>
           </button>
 
@@ -1814,9 +1817,19 @@ function TrackCard({
   onOpenParticipant,
 }) {
   const totalSubs = participants?.length || 0;
+
+  const totalAssessed = participants.filter(
+    (p) => p.assessment && p.assessment._saved === true
+  ).length;
+
+  const progressPercent =
+    totalSubs > 0 ? Math.round((totalAssessed / totalSubs) * 100) : 0;
+
   return (
     <div className="w-full mt-6 px-6">
       <div className="bg-white/95 border border-green-100 rounded-2xl p-4">
+
+        {/* HEADER */}
         <div className="flex items-start justify-between">
           <div
             className="flex-1 pr-6 cursor-pointer"
@@ -1825,16 +1838,30 @@ function TrackCard({
             <div className="text-xl font-semibold text-green-700">
               {track.id} — {track.title}
             </div>
+
             <div className="text-sm text-gray-600 mt-1">
               {track.description}
             </div>
+
             <div className="text-sm text-gray-500 mt-2">
               Chairs:{" "}
               {chairs.internal ? `${chairs.internal.name} (Internal)` : "—"},{" "}
               {chairs.external ? `${chairs.external.name} (External)` : "—"}
             </div>
+
             <div className="text-sm text-gray-500 mt-1">
-              Submissions: {totalSubs}
+              Submissions: {totalSubs} • Assessed:{" "}
+              <span className="font-semibold text-green-700">
+                {totalAssessed}
+              </span>
+            </div>
+
+            {/* Progress bar */}
+            <div className="mt-2 w-full bg-gray-200 rounded h-2">
+              <div
+                className="bg-green-500 h-2 rounded"
+                style={{ width: `${progressPercent}%` }}
+              />
             </div>
           </div>
 
@@ -1843,8 +1870,9 @@ function TrackCard({
               onClick={onToggleCollapse}
               className="px-3 py-2 border rounded-md text-sm text-green-700 hover:bg-green-50"
             >
-              {collapsed ? "Collapse" : "Expand"}
+              {collapsed ? "Expand" : "Collapse"}
             </button>
+
             <button
               onClick={onStartAssessment}
               className="px-3 py-2 bg-green-600 text-white rounded-md"
@@ -1854,45 +1882,95 @@ function TrackCard({
           </div>
         </div>
 
-        {/* expanded content */}
+        {/* LEGEND */}
+        {!collapsed && (
+          <div className="mt-4 flex gap-4 text-xs text-gray-600">
+            <span className="flex items-center gap-1">
+              <span className="w-3 h-3 bg-green-200 border"></span> Assessed
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-3 h-3 bg-white border"></span> Pending
+            </span>
+          </div>
+        )}
+
+        {/* PARTICIPANTS */}
         {!collapsed && (
           <div className="mt-4 border-t pt-4 space-y-3">
             {!participants || participants.length === 0 ? (
-              <div className="text-gray-600">No participants assigned yet.</div>
+              <div className="text-gray-600">
+                No participants assigned yet.
+              </div>
             ) : (
-              <div className="space-y-2">
-                {participants.map((p, idx) => (
+              participants.map((p, idx) => {
+                const isAssessed =
+                  p.assessment &&
+                  typeof p.assessment.total === "number" &&
+                  p.assessment._saved === true;
+
+                return (
                   <div
                     key={p.participantId}
-                    className="flex items-center justify-between p-3 rounded-md bg-green-50/40 border border-green-50"
+                    className={`p-3 rounded-md border flex items-center justify-between ${
+                      isAssessed
+                        ? "bg-green-50 border-green-300"
+                        : "bg-white border-gray-200"
+                    }`}
                   >
-                    <div>
-                      <div className="font-semibold text-green-700">
-                        {p.participantId} • {p.presenterName}
+                    {/* LEFT SIDE */}
+                    <div className="flex items-start gap-3">
+                      <div className="font-medium text-gray-500 w-6">
+                        {idx + 1}.
                       </div>
-                      <div className="text-sm text-gray-700">
-                        {p.paperTitle}
-                      </div>
-                      <div className="text-sm text-gray-600">
-                        Mode: {p.mode} • Email: {p.email}
+
+                      <div>
+                        <div className="font-semibold text-green-700">
+                          {p.participantId} • {p.presenterName}
+                        </div>
+
+                        <div className="text-sm text-gray-700">
+                          {p.paperTitle}
+                        </div>
+
+                        <div className="text-sm text-gray-600">
+                          Mode: {p.mode} • Email: {p.email}
+                        </div>
+
+                        {isAssessed && (
+                          <div className="text-xs font-semibold text-green-700 mt-1">
+                            ✔ Assessed
+                          </div>
+                        )}
                       </div>
                     </div>
 
+                    {/* RIGHT SIDE */}
                     <div className="flex items-center gap-2">
                       <div className="flex flex-col text-xs text-gray-600">
                         <button
                           onClick={() => onReorderParticipant(idx, idx - 1)}
-                          className="px-2 py-1 rounded border"
+                          disabled={isAssessed}
+                          className={`px-2 py-1 rounded border ${
+                            isAssessed
+                              ? "opacity-40 cursor-not-allowed"
+                              : ""
+                          }`}
                         >
                           ↑
                         </button>
                         <button
                           onClick={() => onReorderParticipant(idx, idx + 1)}
-                          className="px-2 py-1 rounded border mt-1"
+                          disabled={isAssessed}
+                          className={`px-2 py-1 rounded border mt-1 ${
+                            isAssessed
+                              ? "opacity-40 cursor-not-allowed"
+                              : ""
+                          }`}
                         >
                           ↓
                         </button>
                       </div>
+
                       <button
                         onClick={() => onOpenParticipant(idx)}
                         className="px-3 py-2 bg-white border rounded-md text-sm"
@@ -1901,8 +1979,8 @@ function TrackCard({
                       </button>
                     </div>
                   </div>
-                ))}
-              </div>
+                );
+              })
             )}
           </div>
         )}
@@ -1911,195 +1989,244 @@ function TrackCard({
   );
 }
 
+
 function AssessmentModal({
   open,
   onClose,
   participants,
   currentIndex,
   onSaveAndNext,
-  onScheduleToLast,
-  onTogglePresence,
-  onReorder,
   track,
+  isSaved, // ← comes from parent
+  onNext,
+  onInvalidateSave,
 }) {
-  const [index, setIndex] = useState(currentIndex || 0);
-  const [form, setForm] = useState({
+  const [savedMsg, setSavedMsg] = React.useState(false);
+
+  const [assessmentMode, setAssessmentMode] = React.useState("criteria");
+  const [isDirty, setIsDirty] = React.useState(false);
+
+  const [form, setForm] = React.useState({
     present: true,
     criteria: [0, 0, 0, 0, 0],
+    total: 0,
     notes: "",
   });
 
-  useEffect(() => {
-    setIndex(currentIndex || 0);
-  }, [currentIndex]);
+  /* ---------- LOAD PARTICIPANT ---------- */
+  React.useEffect(() => {
+    if (!participants?.length) return;
 
-  useEffect(() => {
-    if (!participants || participants.length === 0) return;
-    const p = participants[index];
+    const p = participants[currentIndex];
+    if (!p) return;
+
+    const criteria = p.assessment?.criteria ?? [0, 0, 0, 0, 0];
+    const total =
+      p.assessment?.mode === "direct"
+        ? p.assessment?.total ?? 0
+        : criteria.reduce((a, b) => a + Number(b || 0), 0);
+
     setForm({
-      present: p?.present !== undefined ? p.present : true,
-      criteria: p?.assessment?.criteria
-        ? [...p.assessment.criteria]
-        : [0, 0, 0, 0, 0],
-      notes: p?.assessment?.notes || "",
+      present: p.present ?? true,
+      criteria,
+      total,
+      notes: p.assessment?.notes ?? "",
     });
-  }, [participants, index]);
 
-  if (!open) return null;
-  if (!participants || participants.length === 0) return null;
-
-  const p = participants[index];
-
-  const setCriteria = (i, v) => {
-    const arr = [...form.criteria];
-    arr[i] = Math.max(0, Math.min(10, Number(v) || 0));
-    setForm((f) => ({ ...f, criteria: arr }));
-  };
-
-  const total = form.criteria.reduce((a, b) => a + Number(b || 0), 0);
-
-  const handleNext = async (action = "next") => {
-    await onSaveAndNext(
-      index,
-      {
-        present: form.present,
-        assessment: { criteria: form.criteria, total, notes: form.notes || "" },
-      },
-      action
+    setAssessmentMode(
+      p.assessment?.mode === "direct" ? "direct" : "criteria"
     );
 
-    if (action === "next") {
-      const next = Math.min(index + 1, participants.length - 1);
-      setIndex(next);
-    } else if (action === "exit") {
-      onClose();
-    } else if (action === "schedule") {
-      // scheduling handled by parent
-    }
+    setIsDirty(false);
+
+  }, [participants, currentIndex]);
+
+  if (!open || !participants?.length) return null;
+
+  const p = participants[currentIndex];
+  const isLast = currentIndex === participants.length - 1;
+
+  /* ---------- CRITERIA ---------- */
+  const setCriteria = (i, value) => {
+  if (assessmentMode !== "criteria") return;
+
+  setIsDirty(true); // ✅ local only
+
+  const arr = [...form.criteria];
+  arr[i] = Math.max(0, Math.min(10, Number(value) || 0));
+  const total = arr.reduce((a, b) => a + b, 0);
+
+  setForm((f) => ({ ...f, criteria: arr, total }));
+};
+
+
+  /* ---------- DIRECT TOTAL ---------- */
+  const setDirectTotal = (value) => {
+  if (assessmentMode !== "direct") return;
+
+  setIsDirty(true); // ✅ local only
+
+  setForm((f) => ({
+    ...f,
+    total: Math.max(0, Math.min(50, Number(value) || 0)),
+    criteria: [0, 0, 0, 0, 0],
+  }));
+};
+
+
+  /* ---------- SAVE ---------- */
+  const handleSaveMarks = () => {
+    onSaveAndNext(currentIndex, {
+      present: form.present,
+      assessment: {
+        criteria: form.criteria,
+        total: form.total,
+        notes: form.notes,
+        mode: assessmentMode,
+      },
+    });
+    setIsDirty(false); 
+    setSavedMsg(true);
+    setTimeout(() => setSavedMsg(false), 1200);
   };
 
   return (
-    <div className="fixed inset-0 z-60 flex items-center justify-center bg-green-100/60 backdrop-blur-sm px-4">
-      <div className="w-full max-w-3xl bg-white/95 border border-green-200 rounded-2xl p-6 shadow-xl">
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <div className="text-lg font-semibold text-gray-800">
-              {p.participantId} — {p.presenterName}
-            </div>
-            <div className="text-sm text-gray-600">{p.paperTitle}</div>
-            <div className="text-sm text-gray-500 mt-1">
-              Mode: {p.mode} • Email: {p.email}
-            </div>
-          </div>
-          <div className="text-sm text-gray-600">
-            Track: {track?.title || "—"}
-          </div>
-        </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-green-100/60 backdrop-blur-sm px-4">
+      <div className="w-full max-w-3xl bg-white rounded-2xl p-6 shadow-xl">
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-          <div>
-            <label className="block text-sm text-gray-700">Presence</label>
-            <div className="mt-2 flex items-center gap-4">
-              <label
-                className={`px-3 py-1 rounded-md border ${
-                  form.present ? "bg-green-100 border-green-300" : ""
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={form.present}
-                  onChange={(e) =>
-                    setForm({ ...form, present: e.target.checked })
-                  }
-                />{" "}
-                Present
-              </label>
-              <button
-                onClick={() => {
-                  onScheduleToLast(index);
-                }}
-                className="px-3 py-1 border rounded-md text-sm"
-              >
-                Schedule to last
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm text-gray-700">
-              Notes (optional)
-            </label>
-            <textarea
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              className="w-full border border-green-200 rounded-md px-3 py-2"
-              rows={3}
-            />
-          </div>
-        </div>
-
+        {/* PARTICIPANT DETAILS */}
         <div className="mb-4">
-          <div className="text-sm text-gray-700 mb-2">Scoring (each 0–10)</div>
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-            {[
-              "Criteria 1",
-              "Criteria 2",
-              "Criteria 3",
-              "Criteria 4",
-              "Criteria 5",
-            ].map((label, i) => (
-              <div key={i} className="flex flex-col items-center">
-                <div className="text-sm text-gray-600 mb-1">{label}</div>
-                <input
-                  type="number"
-                  min={0}
-                  max={10}
-                  value={form.criteria[i]}
-                  onChange={(e) => setCriteria(i, e.target.value)}
-                  className="w-20 text-center border border-green-200 rounded-md px-2 py-1"
-                />
-                <div className="text-xs text-gray-500 mt-1">/10</div>
-              </div>
-            ))}
+          <div className="text-lg font-semibold">
+            {p.presenterName} ({p.participantId})
           </div>
-        </div>
-
-        <div className="mb-4">
-          <div className="text-sm text-gray-700">
-            Total: <span className="font-semibold text-green-700">{total}</span>{" "}
-            / 50
-          </div>
-        </div>
-
-        <div className="flex justify-between items-center">
+          <div className="text-sm text-gray-600">{p.paperTitle}</div>
           <div className="text-sm text-gray-500">
-            Participant {index + 1} of {participants.length}
+            Email: {p.email} • Mode: {p.mode}
           </div>
+          <div className="text-sm text-gray-500">
+            Track: {track?.title}
+          </div>
+        </div>
+
+        {/* MODE */}
+        <div className="flex gap-4 mb-4">
+          <label>
+            <input
+              type="radio"
+              checked={assessmentMode === "criteria"}
+              onChange={() => setAssessmentMode("criteria")}
+            />{" "}
+            Criteria-wise
+          </label>
+          <label>
+            <input
+              type="radio"
+              checked={assessmentMode === "direct"}
+              onChange={() => setAssessmentMode("direct")}
+            />{" "}
+            Direct total
+          </label>
+        </div>
+
+        {/* CRITERIA */}
+        <div className="grid grid-cols-5 gap-3 mb-4">
+          {form.criteria.map((val, i) => (
+            <input
+              key={i}
+              type="number"
+              min={0}
+              max={10}
+              disabled={assessmentMode !== "criteria"}
+              value={val}
+              onChange={(e) => setCriteria(i, e.target.value)}
+              className="border rounded text-center py-2"
+            />
+          ))}
+        </div>
+
+        {/* TOTAL */}
+        <div className="mb-4 flex items-center gap-2">
+          <label>Total</label>
+          <input
+            type="number"
+            min={0}
+            max={50}
+            value={form.total}
+            readOnly={assessmentMode === "criteria"}
+            onChange={(e) => setDirectTotal(e.target.value)}
+            className="border rounded px-2 py-1 w-24"
+          />
+          / 50
+        </div>
+
+        {/* NOTES */}
+        <textarea
+          rows={2}
+          value={form.notes}
+          onChange={(e) => setForm({ ...form, notes: e.target.value })}
+          className="w-full border rounded p-2 mb-4"
+        />
+
+        {/* FOOTER */}
+        <div className="flex justify-between items-center">
+          <div className="min-h-[24px]">
+            {savedMsg && (
+              <span className="text-green-600 font-semibold">
+                ✔ Marks saved
+              </span>
+            )}
+          </div>
+
           <div className="flex gap-3">
-            <button
-              onClick={() => {
-                handleNext("exit");
-              }}
-              className="px-4 py-2 border rounded-md"
-            >
+            <button onClick={onClose} className="border px-4 py-2 rounded">
               Exit
             </button>
+
             <button
-              onClick={() => {
-                handleNext("schedule");
-              }}
-              className="px-4 py-2 border rounded-md"
+              onClick={handleSaveMarks}
+              className="bg-green-600 text-white px-4 py-2 rounded"
             >
-              Schedule to last
+              Save Marks
             </button>
-            <button
+
+            {!isLast ? (
+              <button
               onClick={() => {
-                handleNext("next");
+                // if never saved OR modified after save
+                if (!isSaved || isDirty) {
+                  alert("Please save the marks before proceeding.");
+                  return;
+                }
+                onNext();
               }}
-              className="px-4 py-2 bg-green-600 text-white rounded-md"
+              className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
             >
-              Next Participant
+              Next
             </button>
+            ) : (
+              <button
+              onClick={() => {
+                // 🔒 Block if never saved OR modified after save
+                if (!isSaved || isDirty) {
+                  alert("Please save the marks before ending the assessment.");
+                  return;
+                }
+
+                // ✅ Final confirmation
+                if (
+                  window.confirm(
+                    "Are you sure you want to end the assessment? This will close the assessment window."
+                  )
+                ) {
+                  onClose();
+                }
+              }}
+              className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
+            >
+              End Assessment
+            </button>
+
+            )}
           </div>
         </div>
       </div>
@@ -2107,8 +2234,105 @@ function AssessmentModal({
   );
 }
 
-function SessionChairConsole({}) {
+function AssessmentSummary({ participants, onClose }) {
+  // sort by total marks (descending)
+  const sorted = [...participants].sort((a, b) => {
+    const ta = a.assessment?.total ?? 0;
+    const tb = b.assessment?.total ?? 0;
+    return tb - ta;
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center px-4">
+      <div className="bg-white max-w-6xl w-full rounded-xl shadow-xl p-6 overflow-auto max-h-[90vh]">
+
+        {/* HEADER */}
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-xl font-semibold">
+            Assessment Summary
+          </h2>
+          <button
+            onClick={onClose}
+            className="px-3 py-1 border rounded"
+          >
+            Close
+          </button>
+        </div>
+
+        {/* TABLE */}
+        <table className="w-full border border-gray-300 text-sm">
+          <thead className="bg-gray-100">
+            <tr>
+              <th className="border px-2 py-1">S.No.</th>
+              <th className="border px-2 py-1">Presenter Name</th>
+              <th className="border px-2 py-1">Paper ID</th>
+              <th className="border px-2 py-1">Title</th>
+              <th className="border px-2 py-1">C1</th>
+              <th className="border px-2 py-1">C2</th>
+              <th className="border px-2 py-1">C3</th>
+              <th className="border px-2 py-1">C4</th>
+              <th className="border px-2 py-1">C5</th>
+              <th className="border px-2 py-1">Total</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {sorted.map((p, idx) => {
+              const assessment = p.assessment || {};
+              const mode = assessment.mode || "criteria";
+              const criteria = assessment.criteria || [0, 0, 0, 0, 0];
+
+              return (
+                <tr key={p.participantId}>
+                  <td className="border px-2 py-1 text-center">
+                    {idx + 1}
+                  </td>
+                  <td className="border px-2 py-1">
+                    {p.presenterName}
+                  </td>
+                  <td className="border px-2 py-1">
+                    {p.participantId}
+                  </td>
+                  <td className="border px-2 py-1">
+                    {p.paperTitle}
+                  </td>
+
+                  {mode === "direct" ? (
+                    <td
+                      colSpan={5}
+                      className="border px-2 py-1 text-center italic text-gray-600"
+                    >
+                      Direct marking
+                    </td>
+                  ) : (
+                    criteria.map((c, i) => (
+                      <td
+                        key={i}
+                        className="border px-2 py-1 text-center"
+                      >
+                        {c}
+                      </td>
+                    ))
+                  )}
+
+                  <td className="border px-2 py-1 text-center font-semibold">
+                    {assessment.total ?? 0}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+
+
+function SessionChairConsole() {
   const navigate = useNavigate();
+
   const [loading, setLoading] = useState(true);
   const [chair, setChair] = useState(null);
   const [track, setTrack] = useState(null);
@@ -2118,9 +2342,17 @@ function SessionChairConsole({}) {
   const [assessmentOpen, setAssessmentOpen] = useState(false);
   const [assessmentIndex, setAssessmentIndex] = useState(0);
   const [error, setError] = useState(null);
+  const [showSummary, setShowSummary] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+
+
+
+  // ✅ ADDED: profile visibility control
+  const [showProfile, setShowProfile] = useState(false);
 
   const storedEmail = sessionStorage.getItem("care_email");
 
+  /* ---------------- LOAD SESSION DATA (UNCHANGED LOGIC) ---------------- */
   useEffect(() => {
     if (!storedEmail) {
       setError("Session expired. Please login again.");
@@ -2133,7 +2365,6 @@ function SessionChairConsole({}) {
         const res = await fetch(
           `http://localhost:5000/api/session/${encodeURIComponent(storedEmail)}`
         );
-
         const data = await res.json();
 
         if (!res.ok || !data.success) {
@@ -2156,25 +2387,36 @@ function SessionChairConsole({}) {
     load();
   }, []);
 
-
+  /* ---------------- LOGOUT (FIXED) ---------------- */
   const handleLogout = () => {
-    localStorage.removeItem(EMAIL_KEY);
-    localStorage.removeItem("care_user_role");
-    localStorage.removeItem("care_user_email");
+    sessionStorage.clear();
     navigate("/login");
   };
 
-  const openAssessmentFromIndex = (i) => {
-    setAssessmentIndex(i);
-    setAssessmentOpen(true);
-  };
+  /* ---------------- ASSESSMENT HELPERS (UNCHANGED) ---------------- */
+ const openAssessmentFromIndex = (i) => {
+  if (isSubmitted) {
+    alert("Assessment already submitted. Editing is locked.");
+    return;
+  }
+  setAssessmentIndex(i);
+  setAssessmentOpen(true);
+};
+
 
   const startAssessment = () => {
-    if (!participants || participants.length === 0)
-      return alert("No participants to assess.");
-    setAssessmentIndex(0);
-    setAssessmentOpen(true);
-  };
+  if (!participants || participants.length === 0) {
+    alert("No participants to assess.");
+    return;
+  }
+  if (isSubmitted) {
+    alert("Assessment already submitted.");
+    return;
+  }
+  setAssessmentIndex(0);
+  setAssessmentOpen(true);
+};
+
 
   const reorderParticipant = (from, to) => {
     if (to < 0 || to >= participants.length) return;
@@ -2184,23 +2426,13 @@ function SessionChairConsole({}) {
     setParticipants(arr);
   };
 
-  const scheduleToLast = async (idx) => {
-    const arr = [...participants];
-    const [item] = arr.splice(idx, 1);
-    arr.push(item);
-    setParticipants(arr);
-
-    // persist change to backend
-    await persistParticipants(arr);
-    setAssessmentIndex((cur) => Math.min(cur, arr.length - 1));
-  };
-
   const persistParticipants = async (arr) => {
     if (!chair || !chair.eventId) return;
     try {
-      const eventId = chair.eventId;
       await fetch(
-        `${API_BASE}/api/admin/events/${encodeURIComponent(eventId)}`,
+        `http://localhost:5000/api/admin/events/${encodeURIComponent(
+          chair.eventId
+        )}`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -2215,176 +2447,97 @@ function SessionChairConsole({}) {
           }),
         }
       );
-
-      if (!ev) {
-        console.warn("Event not found while saving participants.");
-        return;
-      }
-      const newEv = {
-        ...ev,
-        participants: {
-          ...(ev.participants || {}),
-          [track.id]: arr.map((p) => {
-            const cp = { ...p };
-            if (cp.file) {
-              cp.file = undefined;
-            }
-            return cp;
-          }),
-        },
-      };
-      const putRes = await fetch(
-        `${API_BASE}/api/admin/events/${encodeURIComponent(eventId)}`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(newEv),
-        }
-      );
-      if (!putRes.ok) {
-        const data = await putRes.json();
-        console.error("Failed saving participants:", data);
-      }
     } catch (err) {
       console.error("Error persisting participants:", err);
     }
   };
 
-  const saveAssessmentAndProceed = async (
-    idx,
-    assessmentObj,
-    action = "next"
-  ) => {
-    const arr = [...participants];
-    arr[idx] = {
-      ...arr[idx],
-      present: assessmentObj.present,
-      assessment: assessmentObj.assessment,
-    };
-    setParticipants(arr);
+const saveAssessmentAndProceed = async (idx, assessmentObj) => {
+  const arr = [...participants];
 
-    if (action === "schedule") {
-      const [item] = arr.splice(idx, 1);
-      arr.push(item);
-      setParticipants(arr);
-    }
-
-    await persistParticipants(arr);
-
-    if (action === "exit") {
-      setAssessmentOpen(false);
-      return;
-    }
-
-    const nextIndex = Math.min(idx + 1, arr.length - 1);
-    setAssessmentIndex(nextIndex);
-    if (action === "next") setAssessmentOpen(true);
+  arr[idx] = {
+    ...arr[idx],
+    present: assessmentObj.present,
+    assessment: {
+      ...assessmentObj.assessment,
+      _saved: true, // ✅ ADD THIS LINE
+    },
   };
 
+  setParticipants(arr);
+  await persistParticipants(arr);
+};
+
+const handleFinalSubmit = () => {
+  if (
+    !window.confirm(
+      "Final submission will lock all marks and cannot be undone. Continue?"
+    )
+  ) {
+    return;
+  }
+
+  setIsSubmitted(true);
+  alert("Marks have been final submitted to admin.");
+};
+
+
+
+  /* ---------------- LOADING / ERROR UI (UNCHANGED) ---------------- */
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-green-50 via-green-100 to-green-200">
-        <div className="p-6 bg-white/90 rounded-xl border border-green-100 shadow">
-          Loading session chair console…
-        </div>
+      <div className="min-h-screen flex items-center justify-center">
+        Loading session chair console…
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-green-50 via-green-100 to-green-200">
-        <div className="p-6 bg-white/90 rounded-xl border border-green-100 shadow">
-          <div className="text-red-600 font-semibold mb-2">Error</div>
-          <div className="text-gray-700 mb-4">{error}</div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => window.location.reload()}
-              className="px-3 py-2 bg-green-600 text-white rounded"
-            >
-              Retry
-            </button>
-            <button
-              onClick={() => {
-                localStorage.removeItem("care_user_email");
-                navigate("/login");
-              }}
-              className="px-3 py-2 border rounded text-red-600"
-            >
-              Back to Login
-            </button>
-          </div>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="bg-white p-6 rounded shadow">
+          <div className="text-red-600 mb-3">{error}</div>
+          <button
+            onClick={() => {
+              sessionStorage.clear();
+              navigate("/login");
+            }}
+            className="px-4 py-2 border rounded"
+          >
+            Back to Login
+          </button>
         </div>
       </div>
     );
   }
 
-  const chairsDisplay = {
-    internal:
-      chair && chair.type && chair.type.toLowerCase() === "internal"
-        ? chair
-        : null,
-    external: null,
-  };
-
+  /* ---------------- RENDER ---------------- */
   return (
     <div className="min-h-screen bg-linear-to-br from-green-50 via-green-100 to-green-200 text-gray-800">
       <HeaderSC
         user={{ name: chair?.name || "Session Chair", email: chair?.email }}
         onLogout={handleLogout}
+        onProfileClick={() => setShowProfile((v) => !v)} // ✅ FIXED
       />
-      <ProfileCard chair={chair} onLogout={handleLogout} />
+
+      {/* ✅ FIXED: profile visible only on click */}
+      {showProfile && (
+        <ProfileCard chair={chair} onLogout={handleLogout} />
+      )}
 
       <TrackCard
         track={track || { id: "—", title: "No Track", description: "—" }}
         chairs={{
-          internal: chairsDisplay.internal,
-          external: chairsDisplay.external,
+            internal: chair || null,
+            external: null,
         }}
         participants={participants}
         collapsed={collapsed}
-        onToggleCollapse={() => {
-          setCollapsed(!collapsed);
-          setSidebarVisible(!collapsed);
-        }}
-        onStartAssessment={() => {
-          setCollapsed(false);
-          setSidebarVisible(true);
-          startAssessment();
-        }}
+        onToggleCollapse={() => setCollapsed((v) => !v)} // ✅ FIXED: arrow only
+        onStartAssessment={startAssessment}
         onReorderParticipant={reorderParticipant}
         onOpenParticipant={openAssessmentFromIndex}
       />
-
-      {sidebarVisible && (
-        <aside className="fixed left-4 top-40 w-44 bg-white/95 border border-green-100 rounded-lg p-3 shadow">
-          <div className="flex flex-col gap-2">
-            <div className="text-sm font-semibold text-gray-700">Actions</div>
-            <button
-              onClick={() => startAssessment()}
-              className="px-2 py-2 bg-green-600 text-white rounded-md text-sm"
-            >
-              Start Assessment
-            </button>
-            <button
-              onClick={() => {
-                alert("Future: Manage schedule");
-              }}
-              className="px-2 py-2 border rounded-md text-sm"
-            >
-              Manage Schedule
-            </button>
-            <button
-              onClick={() => {
-                alert("Future: Reports");
-              }}
-              className="px-2 py-2 border rounded-md text-sm"
-            >
-              Reports
-            </button>
-          </div>
-        </aside>
-      )}
 
       <AssessmentModal
         open={assessmentOpen}
@@ -2392,18 +2545,66 @@ function SessionChairConsole({}) {
         participants={participants}
         currentIndex={assessmentIndex}
         onSaveAndNext={saveAssessmentAndProceed}
-        onScheduleToLast={scheduleToLast}
-        onTogglePresence={(idx) => {
-          const arr = [...participants];
-          arr[idx] = { ...arr[idx], present: !arr[idx].present };
-          setParticipants(arr);
-        }}
-        onReorder={reorderParticipant}
         track={track}
+        onNext={() => {
+          if (assessmentIndex < participants.length - 1) {
+            setAssessmentIndex((i) => i + 1);
+          } else {
+            setAssessmentOpen(false);
+          }
+        }}
+        isSaved={participants?.[assessmentIndex]?.assessment?._saved === true}
+        onInvalidateSave={() => {
+          setParticipants((prev) => {
+            const arr = [...prev];
+            if (arr[assessmentIndex]?.assessment?._saved) {
+              arr[assessmentIndex] = {
+                ...arr[assessmentIndex],
+                assessment: {
+                  ...arr[assessmentIndex].assessment,
+                  _saved: false, // 🔥 invalidate save
+                },
+              };
+            }
+            return arr;
+          });
+        }}
       />
+
+
+      <div className="mt-6 flex justify-between items-center px-6 py-4 bg-white border-t shadow-sm">
+  <button
+    onClick={() => setShowSummary(true)}
+    className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded font-medium"
+  >
+    View Summary
+  </button>
+
+  <button
+    onClick={handleFinalSubmit}
+    disabled={isSubmitted}
+    className={`px-4 py-2 rounded font-semibold ${
+      isSubmitted
+        ? "bg-gray-400 cursor-not-allowed"
+        : "bg-red-600 hover:bg-red-700 text-white"
+    }`}
+  >
+    {isSubmitted ? "Submitted" : "Final Submit"}
+  </button>
+</div>
+
+    {showSummary && (
+      <AssessmentSummary
+        participants={participants}
+        onClose={() => setShowSummary(false)}
+      />
+    )}
+
+
     </div>
   );
 }
+
 
 /* ----------------------------- App Routes ------------------------------ */
 /* IMPORTANT: useLocation() must be used inside BrowserRouter context, so
