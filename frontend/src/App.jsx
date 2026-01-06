@@ -130,14 +130,24 @@ function Dashboard({ events, refreshEvents }) {
                     </div>
                   </div>
 
-                  <div>
-                    <Link
-                      to={`/event/${ev._id || ev.id}`}
-                      className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md font-semibold"
-                    >
-                      View / Edit Details
-                    </Link>
-                  </div>
+                  <div className="flex gap-3">
+  {/* VIEW DETAILS */}
+  <Link
+    to={`/event/${ev._id || ev.id}`}
+    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-semibold"
+  >
+    View Details
+  </Link>
+
+  {/* EDIT EVENT */}
+  <Link
+    to={`/edit/${ev._id || ev.id}`}
+    className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md font-semibold"
+  >
+    Edit Event
+  </Link>
+</div>
+
                 </div>
               </div>
             );
@@ -183,14 +193,21 @@ function CreateEvent({
     const ev = findEventToEdit();
     if (ev) {
       setEvent({
-        id: ev._id || ev.id,
-        title: ev.title || "",
-        description: ev.description || "",
-        date: ev.date || "",
-        tracks: (ev.tracks || []).map((t) => ({ ...t })),
-        sessionChairs: (ev.sessionChairs || []).map((s) => ({ ...s })),
-        participants: ev.participants || {},
-      });
+  id: ev._id || ev.id,
+  title: ev.title || "",
+  description: ev.description || "",
+  date: ev.date || "",
+  tracks: Array.isArray(ev.tracks) ? ev.tracks.map((t) => ({ ...t })) : [],
+sessionChairs: Array.isArray(ev.sessionChairs)
+  ? ev.sessionChairs.map((s) => ({ ...s }))
+  : [],
+studentCoordinators: Array.isArray(ev.studentCoordinators)
+  ? ev.studentCoordinators.map((s) => ({ ...s }))
+  : [],
+
+  participants: ev.participants || {},
+});
+
       // mark completed steps heuristically
       if (ev.title && ev.date)
         setCompleted((prev) => (prev.includes(1) ? prev : [...prev, 1]));
@@ -217,6 +234,28 @@ function CreateEvent({
   });
 
   const [successMessage, setSuccessMessage] = useState("");
+  // 🔥 Auto-save helper for EDIT mode (prevents data loss on refresh)
+const persistEditEvent = async (updatedEvent) => {
+  if (!isEdit) return;
+
+  try {
+    const res = await fetch(
+      `${API_BASE}/api/admin/events/${updatedEvent.id}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updatedEvent),
+      }
+    );
+
+    if (!res.ok) {
+      console.error("Auto-save failed");
+    }
+  } catch (err) {
+    console.error("Auto-save error:", err);
+  }
+};
+
 
   /* ---------------------------- Step 1 (Basic) ---------------------------- */
   const step1Valid = event.title.trim() && event.date.trim();
@@ -224,32 +263,57 @@ function CreateEvent({
   /* ---------------------------- Step 2 (Tracks) --------------------------- */
   const [tTitle, setTTitle] = useState("");
   const [tDesc, setTDesc] = useState("");
+  const getNextTrackId = () => {
+  const existingIds = event.tracks
+    .map((t) => parseInt(t.id, 10))
+    .filter((n) => !isNaN(n));
+
+  const next = existingIds.length > 0 ? Math.max(...existingIds) + 1 : 1;
+  return next.toString().padStart(3, "0");
+};
+
   const addTrack = () => {
-    if (!tTitle.trim() || !tDesc.trim()) {
-      alert("Track title and description are required.");
-      return;
-    }
-    const id = (event.tracks.length + 1).toString().padStart(3, "0");
-    const newTrack = {
-      id,
-      title: tTitle.trim(),
-      description: tDesc.trim(),
-      meetingLink: "",
-    };
-    setEvent((ev) => ({ ...ev, tracks: [...ev.tracks, newTrack] }));
-    setTTitle("");
-    setTDesc("");
+  if (!tTitle.trim() || !tDesc.trim()) {
+    alert("Track title and description are required.");
+    return;
+  }
+
+  const id = getNextTrackId();
+
+  const newTrack = {
+    id,
+    title: tTitle.trim(),
+    description: tDesc.trim(),
+    meetingLink: "",
   };
+
+  setEvent((ev) => {
+    const updated = { ...ev, tracks: [...ev.tracks, newTrack] };
+    persistEditEvent(updated); // auto-save in edit mode
+    return updated;
+  });
+
+  setTTitle("");
+  setTDesc("");
+};
+
+
   const deleteTrack = (id) => {
     if (!confirm("Delete track and its participants/chairs?")) return;
-    setEvent((ev) => ({
-      ...ev,
-      tracks: ev.tracks.filter((tr) => tr.id !== id),
-      sessionChairs: ev.sessionChairs.filter((ch) => ch.trackId !== id),
-      participants: Object.fromEntries(
-        Object.entries(ev.participants || {}).filter(([k]) => k !== id)
-      ),
-    }));
+    setEvent((ev) => {
+  const updated = {
+    ...ev,
+    tracks: ev.tracks.filter((tr) => tr.id !== id),
+    sessionChairs: ev.sessionChairs.filter((ch) => ch.trackId !== id),
+    participants: Object.fromEntries(
+      Object.entries(ev.participants || {}).filter(([k]) => k !== id)
+    ),
+  };
+
+  persistEditEvent(updated);   // 🔥 SAVE IMMEDIATELY
+  return updated;
+});
+
   };
   const step2Valid = event.tracks.length > 0;
 
@@ -595,9 +659,13 @@ const deleteStudent = (id) => {
     });
   };
 
-const step4Valid = event.tracks.every((tr) =>
-  event.studentCoordinators.find((s) => s.trackId === tr.id)
-);
+const step4Valid =
+  Array.isArray(event.tracks) &&
+  Array.isArray(event.studentCoordinators) &&
+  event.tracks.every((tr) =>
+    event.studentCoordinators.some((s) => s.trackId === tr.id)
+  );
+
 
 
   /* ---------------------------- Save & Next ------------------------------- */
@@ -1329,8 +1397,14 @@ function EventDetails({ events, setEvents }) {
   const [meetingModalTrackId, setMeetingModalTrackId] = useState(null);
   const [meetingUrl, setMeetingUrl] = useState("");
   const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
+const [selectedTrackId, setSelectedTrackId] = useState(null);
 
-  
+  useEffect(() => {
+  if (local?.tracks?.length && !selectedTrackId) {
+    setSelectedTrackId(local.tracks[0].id);
+  }
+}, [local, selectedTrackId]);
+
 
   useEffect(() => {
     const ev = events.find((e) => e._id === id || e.id === id);
@@ -1477,245 +1551,88 @@ function EventDetails({ events, setEvents }) {
         </div>
         <div className="flex items-center gap-3">
           <button
-            onClick={() => navigate("/")}
-            className="px-4 py-2 rounded-md border"
-          >
-            Back to Dashboard
-          </button>
-          <button
-            onClick={updateLocalToGlobal}
+           onClick={() => navigate("/dashboard")}
             className="px-4 py-2 bg-green-600 text-white rounded-md"
-          >
-            Save All Changes
-          </button>
+              >
+             Back to Dashboard
+              </button>
         </div>
       </div>
 
-      {/* Tracks Section */}
-      <div className="space-y-4">
-        <section className="bg-white/95 border border-green-100 rounded-2xl p-4">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="font-semibold text-lg text-gray-800">Tracks</h3>
+<div className="flex h-[calc(100vh-180px)] border rounded-xl overflow-hidden">
+
+  {/* 🟢 LEFT SIDEBAR */}
+  <aside className="w-72 bg-white border-r border-green-100 flex flex-col">
+
+  {/* Sidebar Header */}
+  <div className="px-5 py-4 border-b bg-gradient-to-r from-green-50 to-white">
+    <h3 className="text-lg font-bold text-green-700 tracking-wide">
+      Tracks
+    </h3>
+    <p className="text-xs text-gray-500 mt-1">
+      Select a track to view details
+    </p>
+  </div>
+
+  {/* Track List */}
+  <div className="flex-1 overflow-y-auto">
+    {local.tracks.map((tr) => {
+      const active = selectedTrackId === tr.id;
+
+      return (
+        <button
+          key={tr.id}
+          onClick={() => setSelectedTrackId(tr.id)}
+          className={`relative w-full px-5 py-4 text-left transition group ${
+            active
+              ? "bg-green-50"
+              : "hover:bg-gray-50"
+          }`}
+        >
+          {/* Active indicator */}
+          {active && (
+            <span className="absolute left-0 top-0 h-full w-1 bg-green-600 rounded-r" />
+          )}
+
+          <div className="flex flex-col">
+            <span className={`text-sm font-semibold ${
+              active ? "text-green-700" : "text-gray-800"
+            }`}>
+              {tr.title}
+            </span>
+
+            <span className="text-xs text-gray-500 mt-1">
+              Track ID: {tr.id}
+            </span>
           </div>
+        </button>
+      );
+    })}
+  </div>
 
-          <div className="space-y-3">
-            {local.tracks.map((tr) => (
-              <details
-                key={tr.id}
-                className="group border border-green-100 rounded-xl bg-gradient-to-r from-white to-green-50/40"
-              >
-                <summary className="flex items-center justify-between px-4 py-3 cursor-pointer">
-                  <div>
-                    <div className="font-semibold text-green-700">
-                      {tr.id} — {tr.title}
-                    </div>
-                    <div className="text-sm text-gray-600">
-                      {tr.description}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="text-sm text-gray-600">
-                      {tr.meetingLink ? "Link set" : "No link"}
-                    </div>
-                    <button
-                      onClick={(e) => {
-                        e.preventDefault();
-                        openMeetingModal(tr.id);
-                      }}
-                      className="px-3 py-1 bg-green-600 text-white rounded-md text-sm"
-                    >
-                      Add / Edit Meeting Link
-                    </button>
-                  </div>
-                </summary>
-                <div className="px-4 pb-4">
-                  <div className="text-sm text-gray-700 mt-2">
-                    Meeting Link:{" "}
-                    {tr.meetingLink ? (
-                      <a
-                        href={tr.meetingLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-green-700 hover:underline"
-                      >
-                        {tr.meetingLink}
-                      </a>
-                    ) : (
-                      <span className="text-gray-500">Not set</span>
-                    )}
-                  </div>
-                </div>
-              </details>
-            ))}
-          </div>
-        </section>
+</aside>
 
-        {/* Session Chairs grouped by track */}
-        <section className="bg-white/95 border border-green-100 rounded-2xl p-4">
-          <h3 className="font-semibold text-lg text-gray-800 mb-3">
-            Session Chairs
-          </h3>
-          <div className="space-y-3">
-            {local.tracks.map((tr) => {
-              const chairs = (local.sessionChairs || []).filter(
-                (c) => c.trackId === tr.id
-              );
-              return (
-                <div
-                  key={tr.id}
-                  className="border border-green-50 rounded-md p-3 bg-white"
-                >
-                  <div className="font-semibold text-green-700">
-                    {tr.id} — {tr.title}
-                  </div>
-                  <div className="mt-2 grid sm:grid-cols-2 gap-2">
-                    {chairs.length === 0 ? (
-                      <div className="text-sm text-gray-600">
-                        No chairs assigned.
-                      </div>
-                    ) : (
-                      chairs.map((c) => (
-                        <div
-                          key={c.id}
-                          className="p-2 border border-green-100 rounded-md"
-                        >
-                          <div className="font-medium text-gray-800">
-                            {c.name}{" "}
-                            <span className="text-sm text-gray-500">
-                              ({c.type})
-                            </span>
-                          </div>
-                          <div className="text-sm text-gray-600">
-                            Email: {c.email}
-                          </div>
-                          <div className="text-sm text-gray-600">
-                            Phone: {c.phone}
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
 
-        {/* Participants grouped by track */}
-        <section className="bg-white/95 border border-green-100 rounded-2xl p-4">
-          <h3 className="font-semibold text-lg text-gray-800 mb-3">
-            Participants
-          </h3>
-          <div className="space-y-3">
-            {local.tracks.map((tr) => {
-              const parts = (local.participants || {})[tr.id] || [];
-              return (
-                <details
-                  key={tr.id}
-                  className="group border border-green-100 rounded-xl bg-white"
-                >
-                  <summary className="flex items-center justify-between px-4 py-3 cursor-pointer">
-                    <div>
-                      <div className="font-semibold text-green-700">
-                        {tr.id} — {tr.title}
-                      </div>
-                      <div className="text-sm text-gray-600">
-                        {tr.description}
-                      </div>
-                    </div>
-                    <div className="text-sm text-gray-600">
-                      {parts.length} participant(s)
-                    </div>
-                  </summary>
-
-                  <div className="px-4 pb-4 space-y-2">
-                    {parts.length === 0 ? (
-                      <div className="py-3 text-gray-600">
-                        No participants in this track.
-                      </div>
-                    ) : (
-                      parts.map((p) => (
-                        <div
-                          key={p.participantId}
-                          className="flex justify-between items-start border border-green-50 rounded-md p-3 bg-green-50/40"
-                        >
-                          <div>
-                            <div className="font-semibold text-green-700">
-                              {p.participantId} • {p.presenterName}
-                            </div>
-                            <div className="text-sm text-gray-700">
-                              {p.paperTitle}
-                            </div>
-                            <div className="text-sm text-gray-600 mt-1">
-                              Mode: {p.mode} • Email: {p.email} • Phone:{" "}
-                              {p.phone}
-                            </div>
-                            <div className="text-xs text-gray-500 mt-1">
-                              File: {p.fileName || "—"}
-                            </div>
-                            {p.mode === "Online" && (
-                              <div className="mt-2 text-sm">
-                                Meeting Link:{" "}
-                                {tr.meetingLink ? (
-                                  <a
-                                    className="text-green-700 hover:underline"
-                                    href={tr.meetingLink}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                  >
-                                    {tr.meetingLink}
-                                  </a>
-                                ) : (
-                                  <span className="text-red-600">Not set</span>
-                                )}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="flex flex-col items-end gap-2">
-                            <div className="flex gap-2">
-                              <button
-                                onClick={() =>
-                                  alert(
-                                    "Edit participant not implemented in details view"
-                                  )
-                                }
-                                className="text-sm text-blue-600 hover:underline"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                onClick={() => {
-                                  if (!confirm("Delete participant?")) return;
-                                  setLocal((l) => {
-                                    const current = {
-                                      ...(l.participants || {}),
-                                    };
-                                    current[tr.id] = (
-                                      current[tr.id] || []
-                                    ).filter(
-                                      (pp) =>
-                                        pp.participantId !== p.participantId
-                                    );
-                                    return { ...l, participants: current };
-                                  });
-                                }}
-                                className="text-sm text-red-600 hover:underline"
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </details>
-              );
-            })}
-          </div>
-        </section>
+  {/* 🟢 RIGHT CONTENT */}
+  <section className="flex-1 p-6 overflow-auto bg-green-50/40">
+    {selectedTrackId ? (
+      <TrackDetails
+        trackId={selectedTrackId}
+        local={local}
+        setLocal={setLocal}
+        openMeetingModal={openMeetingModal}
+      />
+    ) : (
+      <div className="text-gray-600">
+        Select a track to view details
       </div>
+    )}
+  </section>
+
+</div>
+
+
+
 
       {/* Meeting link modal */}
       {meetingModalOpen && (
@@ -1765,15 +1682,152 @@ function EventDetails({ events, setEvents }) {
 
       {/* Fixed Save All (bottom-right) */}
       <div className="fixed bottom-6 right-6 z-50">
-        <button
-          onClick={updateLocalToGlobal}
-          className="px-6 py-3 bg-green-600 text-white rounded-lg font-semibold shadow-md"
-        >
-          Save All Changes
-        </button>
       </div>
     </div>
   );
+  function TrackDetails({ trackId, local, setLocal, openMeetingModal }) {
+  const track = local.tracks.find((t) => t.id === trackId);
+  if (!track) return null;
+
+  const chairs = (local.sessionChairs || []).filter(
+    (c) => c.trackId === trackId
+  );
+
+  const participants = local.participants?.[trackId] || [];
+
+  return (
+    <div className="space-y-8">
+
+      {/* TRACK INFO */}
+      <div className="bg-white rounded-2xl p-6 border border-green-100 shadow-sm">
+  <div className="flex items-center justify-between">
+    <div>
+      <h2 className="text-2xl font-bold text-green-700">
+        {track.title}
+      </h2>
+      <p className="text-sm text-gray-500 mt-1">
+        Track ID: {track.id}
+      </p>
+    </div>
+
+    <span className="px-3 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-700">
+      Active Track
+    </span>
+  </div>
+
+  <p className="text-gray-600 mt-4">
+    {track.description}
+  </p>
+</div>
+
+
+      {/* MEETING LINK */}
+      <div className="bg-white rounded-2xl p-6 border border-green-100 shadow-sm">
+  <div className="flex items-center justify-between">
+    <h3 className="font-semibold text-gray-800">
+      Online Meeting
+    </h3>
+
+    <button
+      onClick={() => openMeetingModal(track.id)}
+      className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium"
+    >
+      {track.meetingLink ? "Edit Link" : "Add Link"}
+    </button>
+  </div>
+
+  <div className="mt-3 text-sm">
+    {track.meetingLink ? (
+      <a
+        href={track.meetingLink}
+        target="_blank"
+        rel="noreferrer"
+        className="text-green-700 hover:underline break-all"
+      >
+        {track.meetingLink}
+      </a>
+    ) : (
+      <span className="text-gray-500">
+        No meeting link set
+      </span>
+    )}
+  </div>
+</div>
+
+      {/* SESSION CHAIRS */}
+      <div className="grid sm:grid-cols-2 gap-4">
+  {chairs.map((c) => (
+    <div
+      key={c.id}
+      className="rounded-xl border border-green-100 p-4 bg-green-50/40"
+    >
+      <div className="flex justify-between items-start">
+        <div>
+          <div className="font-semibold text-gray-800">
+            {c.name}
+          </div>
+          <div className="text-xs text-gray-500 mt-1">
+            {c.type} Chair
+          </div>
+        </div>
+
+        <span className={`px-2 py-1 text-xs rounded-full ${
+          c.type === "Internal"
+            ? "bg-blue-100 text-blue-700"
+            : "bg-purple-100 text-purple-700"
+        }`}>
+          {c.type}
+        </span>
+      </div>
+
+      <div className="text-sm text-gray-600 mt-3">
+        {c.email}
+      </div>
+      <div className="text-sm text-gray-600">
+        {c.phone}
+      </div>
+    </div>
+  ))}
+</div>
+
+
+      {/* PARTICIPANTS */}
+    <div className="space-y-3">
+  {participants.map((p) => (
+    <div
+      key={p.participantId}
+      className="bg-white border border-green-100 rounded-xl p-4 hover:shadow-sm transition"
+    >
+      <div className="flex justify-between">
+        <div>
+          <div className="font-semibold text-gray-800">
+            {p.presenterName}
+          </div>
+          <div className="text-sm text-gray-600">
+            {p.paperTitle}
+          </div>
+        </div>
+
+        <span className={`text-xs px-2 py-1 rounded-full ${
+          p.mode === "Online"
+            ? "bg-green-100 text-green-700"
+            : "bg-gray-100 text-gray-700"
+        }`}>
+          {p.mode}
+        </span>
+      </div>
+
+      <div className="text-xs text-gray-500 mt-2">
+        {p.participantId} • {p.email}
+      </div>
+    </div>
+  ))}
+</div>
+
+
+    </div>
+  );
+}
 }
 
 /* ------------------------ Session Chair Console ------------------------- */
@@ -2675,6 +2729,19 @@ const handleFinalSubmit = () => {
 /* IMPORTANT: useLocation() must be used inside BrowserRouter context, so
    we create AppRoutes which uses that hook and is rendered inside BrowserRouter.
 */
+function EditEventWrapper({ events, setEvents }) {
+  const { id } = useParams();
+
+  return (
+    <CreateEvent
+      isEdit={true}
+      editEventId={id}
+      events={events}
+      setEvents={setEvents}
+      onEventSaved={() => {}}
+    />
+  );
+}
 
 function AppRoutes({ events, setEvents, refreshEvents }) {
   const location = useLocation();
@@ -2764,18 +2831,14 @@ function AppRoutes({ events, setEvents, refreshEvents }) {
   />
 
   <Route
-    path="/edit/:id"
-    element={
-      <ProtectedRoute allowedRoles={["admin"]}>
-        <CreateEvent
-          onEventSaved={() => {}}
-          events={events}
-          isEdit={true}
-          setEvents={setEvents}
-        />
-      </ProtectedRoute>
-    }
-  />
+  path="/edit/:id"
+  element={
+    <ProtectedRoute allowedRoles={["admin"]}>
+      <EditEventWrapper events={events} setEvents={setEvents} />
+    </ProtectedRoute>
+  }
+/>
+
 
   {/* SESSION CHAIR ROUTE */}
   <Route
