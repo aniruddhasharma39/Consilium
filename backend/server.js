@@ -502,18 +502,42 @@ app.post("/api/student/participants", async (req, res) => {
   }
 });
 
+
 app.put("/api/student/participants/:id", async (req, res) => {
   try {
-    const { id } = req.params;
+    // ✅ STRICT WHITELISTING
+    const {
+      presenterName,
+      paperTitle,
+      institute,
+      branch,
+      email,
+      phone,
+      mode,
+      submissionLink,
+      coAuthors,
+      status,
+      assessment,
+    } = req.body;
 
     const updated = await Participant.findByIdAndUpdate(
-      id,
-      { $set: req.body },
+      req.params.id,
       {
-        new: true,
-        runValidators: true,
-        context: "query",
-      }
+        $set: {
+          presenterName,
+          paperTitle,
+          institute,
+          branch,
+          email,
+          phone,
+          mode,
+          submissionLink,
+          coAuthors,
+          status,
+          assessment,
+        },
+      },
+      { new: true }   // ❗ REMOVE runValidators
     );
 
     if (!updated) {
@@ -525,10 +549,13 @@ app.put("/api/student/participants/:id", async (req, res) => {
 
     res.json({ success: true, participant: updated });
   } catch (err) {
-    console.error("❌ PARTICIPANT UPDATE ERROR:", err.message);
+    console.error("❌ UPDATE ERROR:", err);
     res.status(400).json({ success: false, message: err.message });
   }
 });
+
+
+
 
 
 app.delete("/api/student/participants/:id", async (req, res) => {
@@ -641,6 +668,11 @@ if (!track) {
       trackId: student.trackId,   // ✅ STRING "002"
     }).sort({ createdAt: 1 });
 
+    const sessionChairs = await SessionChair.find({
+      eventId: student.eventId,
+      trackId: student.trackId,
+    }).select("name email type -_id");
+
 
 
     res.json({
@@ -661,6 +693,7 @@ if (!track) {
         title: track.title,
         description: track.description,
       },
+      sessionChairs,
       participants,
     });
 
