@@ -166,7 +166,7 @@ function CreateEvent({
     { id: 1, label: "Basic Details" },
     { id: 2, label: "Tracks" },
     { id: 3, label: "Session Chairs" },
-    { id: 4, label: "Participants" },
+    { id: 4, label: "Student Coordinator" },
   ];
   const [activeStep, setActiveStep] = useState(1);
   const [completed, setCompleted] = useState([]);
@@ -213,6 +213,7 @@ function CreateEvent({
     tracks: [], // {id,title,description}
     sessionChairs: [], // {id,name,email,phone,type,password,trackId}
     participants: {}, // keyed by trackId -> array of participants
+    studentCoordinators: [], // {id,name,email,phone,trackId,password}
   });
 
   const [successMessage, setSuccessMessage] = useState("");
@@ -262,6 +263,26 @@ function CreateEvent({
     password: "",
     trackId: "",
   });
+
+  const [studentForm, setStudentForm] = useState({
+  id: "",
+  name: "",
+  email: "",
+  phone: "",
+  password: "",
+  trackId: "",
+});
+
+const genStudentId = () =>
+  `SC${(event.studentCoordinators.length + 1)
+    .toString()
+    .padStart(3, "0")}`;
+
+const genStudentPassword = (name) => {
+  if (!name) return "";
+  return name.split(" ")[0].toLowerCase() + "123";
+};
+
 
   const emailValid = (em) => /\S+@\S+\.\S+/.test(em);
   const phoneValid = (ph) => /^\d{10}$/.test(ph);
@@ -366,6 +387,82 @@ function CreateEvent({
       sessionChairs: ev.sessionChairs.filter((c) => c.id !== id),
     }));
   };
+
+  const addStudentCoordinator = () => {
+  const { name, email, phone, password, trackId } = studentForm;
+
+  if (!name.trim()) return alert("Name required");
+  if (!emailValid(email)) return alert("Valid email required");
+  if (!phoneValid(phone)) return alert("Valid phone required");
+  if (!trackId) return alert("Assign a track");
+
+  // ❗ one coordinator per track
+  const exists = event.studentCoordinators.find(
+    (s) => s.trackId === trackId
+  );
+  if (exists) {
+    return alert("Student Coordinator already exists for this track");
+  }
+
+  const realPass =
+    password && password.trim()
+      ? password.trim()
+      : genStudentPassword(name);
+
+  const newStudent = {
+    id: genStudentId(),
+    name,
+    email,
+    phone,
+    password: realPass,
+    trackId,
+  };
+
+  setEvent((ev) => ({
+    ...ev,
+    studentCoordinators: [...ev.studentCoordinators, newStudent],
+  }));
+
+  setStudentForm({
+    id: "",
+    name: "",
+    email: "",
+    phone: "",
+    password: "",
+    trackId: "",
+  });
+};
+
+const editStudent = (id) => {
+  const s = event.studentCoordinators.find((x) => x.id === id);
+  if (s) setStudentForm({ ...s });
+};
+
+const updateStudent = () => {
+  setEvent((ev) => ({
+    ...ev,
+    studentCoordinators: ev.studentCoordinators.map((s) =>
+      s.id === studentForm.id ? { ...studentForm } : s
+    ),
+  }));
+  setStudentForm({
+    id: "",
+    name: "",
+    email: "",
+    phone: "",
+    password: "",
+    trackId: "",
+  });
+};
+
+const deleteStudent = (id) => {
+  if (!confirm("Delete student coordinator?")) return;
+  setEvent((ev) => ({
+    ...ev,
+    studentCoordinators: ev.studentCoordinators.filter((s) => s.id !== id),
+  }));
+};
+
 
   const getTrackTitle = (trackId) => {
     const t = event.tracks.find((x) => x.id === trackId);
@@ -498,15 +595,10 @@ function CreateEvent({
     });
   };
 
-  const step4Valid = (() => {
-    // each track must have at least 1 participant
-    if (event.tracks.length === 0) return false;
-    for (const tr of event.tracks) {
-      const list = (event.participants || {})[tr.id] || [];
-      if (!list || list.length === 0) return false;
-    }
-    return true;
-  })();
+const step4Valid = event.tracks.every((tr) =>
+  event.studentCoordinators.find((s) => s.trackId === tr.id)
+);
+
 
   /* ---------------------------- Save & Next ------------------------------- */
   const markCompleted = (id) => {
@@ -595,7 +687,7 @@ function CreateEvent({
         }, 1500);
       } else {
         setSuccessMessage(
-          "✅ Participants added successfully! Event saved to dashboard."
+          "✅ Student Coordinators added successfully! Event saved to dashboard."
         );
         // push to parent list if callback exists
         if (onEventSaved) onEventSaved(result.event || payload);
@@ -961,145 +1053,116 @@ function CreateEvent({
 
         {/* Step 4 Participants */}
         {activeStep === 4 && (
-          <div className="max-w-5xl">
-            <h2 className="text-xl font-semibold text-gray-800 mb-3">
-              Participants
-            </h2>
+  <div className="max-w-4xl">
+    <h2 className="text-xl font-semibold mb-4">
+      Student Coordinator
+    </h2>
 
-            {event.tracks.length === 0 && (
-              <div className="p-4 bg-yellow-50 border border-yellow-100 rounded-md text-yellow-700">
-                Add tracks first in Step 2.
-              </div>
-            )}
+    <div className="grid sm:grid-cols-2 gap-4">
+      <input
+        placeholder="Name"
+        value={studentForm.name}
+        onChange={(e) =>
+          setStudentForm({ ...studentForm, name: e.target.value })
+        }
+        className="border px-3 py-2 rounded"
+      />
 
-            <div className="space-y-3 mt-4">
-              {event.tracks.map((tr) => {
-                const participantsForTrack =
-                  (event.participants || {})[tr.id] || [];
-                const chairsForTrack = event.sessionChairs.filter(
-                  (c) => c.trackId === tr.id
-                );
-                const internal = chairsForTrack.find(
-                  (c) => c.type.toLowerCase() === "internal"
-                );
-                const external = chairsForTrack.find(
-                  (c) => c.type.toLowerCase() === "external"
-                );
+      <input
+        placeholder="Email"
+        value={studentForm.email}
+        onChange={(e) =>
+          setStudentForm({ ...studentForm, email: e.target.value })
+        }
+        className="border px-3 py-2 rounded"
+      />
 
-                return (
-                  <details
-                    key={tr.id}
-                    className="group border border-green-100 rounded-md bg-white"
-                  >
-                    <summary className="flex items-center justify-between px-4 py-3 cursor-pointer">
-                      <div>
-                        <div className="font-semibold text-green-700">
-                          {tr.id} — {tr.title}
-                        </div>
-                        <div className="text-sm text-gray-600">
-                          {tr.description}
-                        </div>
-                        <div className="text-sm text-gray-500 mt-1">
-                          Chairs:{" "}
-                          {internal ? internal.name + " (Internal)" : "—"},{" "}
-                          {external ? external.name + " (External)" : "—"}
-                        </div>
-                      </div>
+      <input
+        placeholder="Phone"
+        value={studentForm.phone}
+        onChange={(e) =>
+          setStudentForm({ ...studentForm, phone: e.target.value })
+        }
+        className="border px-3 py-2 rounded"
+      />
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={(e) => {
-                            e.preventDefault();
-                            openParticipantModal(tr.id);
-                          }}
-                          className="px-3 py-2 bg-green-600 text-white rounded-md text-sm hover:bg-green-700"
-                        >
-                          Add Participant
-                        </button>
-                      </div>
-                    </summary>
+      <input
+        placeholder="Password (auto if empty)"
+        value={studentForm.password}
+        onChange={(e) =>
+          setStudentForm({ ...studentForm, password: e.target.value })
+        }
+        className="border px-3 py-2 rounded"
+      />
 
-                    <div className="px-4 pb-4">
-                      {participantsForTrack.length === 0 ? (
-                        <div className="py-4 text-gray-600">
-                          No participants yet for this track.
-                        </div>
-                      ) : (
-                        <div className="space-y-2 mt-3">
-                          {participantsForTrack.map((p) => (
-                            <div
-                              key={p.participantId}
-                              className="flex justify-between items-start border border-green-50 rounded-md p-3 bg-green-50/30"
-                            >
-                              <div>
-                                <p className="font-semibold text-green-700">
-                                  {p.participantId} • {p.presenterName}
-                                </p>
-                                <p className="text-sm text-gray-700">
-                                  {p.paperTitle}
-                                </p>
-                                <p className="text-sm text-gray-600 mt-1">
-                                  Mode: {p.mode} • Email: {p.email} • Phone:{" "}
-                                  {p.phone}
-                                </p>
-                                <p className="text-xs text-gray-500 mt-1">
-                                  File: {p.fileName}
-                                </p>
-                              </div>
-                              <div className="flex flex-col items-end gap-2">
-                                <div className="flex gap-2">
-                                  <button
-                                    onClick={() => {
-                                      // populate modal with participant data for edit
-                                      setParticipantModalTrackId(tr.id);
-                                      setPForm({
-                                        id: p.participantId,
-                                        presenterName: p.presenterName,
-                                        paperTitle: p.paperTitle,
-                                        file: p.file,
-                                        fileName: p.fileName,
-                                        mode: p.mode,
-                                        email: p.email,
-                                        phone: p.phone,
-                                      });
-                                      setParticipantModalOpen(true);
-                                    }}
-                                    className="text-sm text-blue-600 hover:underline"
-                                  >
-                                    Edit
-                                  </button>
+      <select
+        value={studentForm.trackId}
+        onChange={(e) =>
+          setStudentForm({ ...studentForm, trackId: e.target.value })
+        }
+        className="border px-3 py-2 rounded sm:col-span-2"
+      >
+        <option value="">Assign Track</option>
+        {event.tracks.map((tr) => (
+          <option key={tr.id} value={tr.id}>
+            {tr.title}
+          </option>
+        ))}
+      </select>
+    </div>
 
-                                  <button
-                                    onClick={() =>
-                                      deleteParticipant(tr.id, p.participantId)
-                                    }
-                                    className="text-sm text-red-600 hover:underline"
-                                  >
-                                    Delete
-                                  </button>
-                                </div>
-                                <button
-                                  onClick={() =>
-                                    alert(
-                                      "Preview not implemented - file stored in local state."
-                                    )
-                                  }
-                                  className="text-sm bg-white px-3 py-1 rounded-md border border-green-100"
-                                >
-                                  Preview
-                                </button>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </details>
-                );
-              })}
+    <div className="mt-4">
+      {studentForm.id ? (
+        <button
+          onClick={updateStudent}
+          className="px-4 py-2 bg-yellow-500 text-white rounded"
+        >
+          Update Student
+        </button>
+      ) : (
+        <button
+          onClick={addStudentCoordinator}
+          className="px-4 py-2 bg-green-600 text-white rounded"
+        >
+          Add Student Coordinator
+        </button>
+      )}
+    </div>
+
+    <div className="mt-6 space-y-2">
+      {event.studentCoordinators.map((s) => (
+        <div
+          key={s.id}
+          className="flex justify-between border p-3 rounded bg-white"
+        >
+          <div>
+            <div className="font-semibold">
+              {s.name} ({getTrackTitle(s.trackId)})
+            </div>
+            <div className="text-sm text-gray-600">
+              {s.email} • {s.phone}
             </div>
           </div>
-        )}
+          <div className="flex gap-2">
+            <button
+              onClick={() => editStudent(s.id)}
+              className="text-blue-600 text-sm"
+            >
+              Edit
+            </button>
+            <button
+              onClick={() => deleteStudent(s.id)}
+              className="text-red-600 text-sm"
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+)}
+
 
         {/* Fixed Save & Next (bottom-right of viewport) */}
         <div className="fixed bottom-6 right-6 z-40">
@@ -1266,6 +1329,8 @@ function EventDetails({ events, setEvents }) {
   const [meetingModalTrackId, setMeetingModalTrackId] = useState(null);
   const [meetingUrl, setMeetingUrl] = useState("");
   const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
+
+  
 
   useEffect(() => {
     const ev = events.find((e) => e._id === id || e.id === id);
@@ -1988,7 +2053,7 @@ function TrackCard({
     </div>
   );
 }
-
+/* ------------------------ Assessment Modal ------------------------ */
 
 function AssessmentModal({
   open,
@@ -2620,18 +2685,18 @@ function AppRoutes({ events, setEvents, refreshEvents }) {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Keep user info updated from local storage (after login)
-    const role = localStorage.getItem("care_user_role");
-    const email = localStorage.getItem("care_user_email");
-    if (role === "sessionChair") {
-      setUser({
-        name: email?.split("@")?.[0] || "SessionChair",
-        role: "sessionChair",
-      });
-    } else {
-      setUser({ name: "Admin", role: "admin" });
-    }
-  }, [location]);
+  const role = sessionStorage.getItem("care_role");
+  const email = sessionStorage.getItem("care_email");
+
+  if (role === "sessionChair") {
+    setUser({ name: email.split("@")[0], role });
+  } else if (role === "studentCoordinator") {
+    setUser({ name: "Student Coordinator", role });
+  } else {
+    setUser({ name: "Admin", role: "admin" });
+  }
+}, [location]);
+
 
   const handleLogout = () => {
     localStorage.removeItem("care_user_role");
@@ -2721,6 +2786,22 @@ function AppRoutes({ events, setEvents, refreshEvents }) {
       </ProtectedRoute>
     }
   />
+
+  {/* STUDENT COORDINATOR ROUTE */}
+<Route
+  path="/student"
+  element={
+    <ProtectedRoute allowedRoles={["studentCoordinator"]}>
+      {/* If your dashboard is pure HTML */}
+      <iframe
+        src="/student.html"
+        className="w-full h-[calc(100vh-0px)] border-none"
+        title="Student Coordinator Dashboard"
+      />
+    </ProtectedRoute>
+  }
+/>
+
 
   {/* FALLBACK */}
   <Route path="*" element={<Navigate to="/login" replace />} />

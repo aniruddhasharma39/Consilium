@@ -37,8 +37,36 @@ const SessionChairSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const StudentCoordinatorSchema = new mongoose.Schema(
+  {
+    name: String,
+    email: String,
+    phone: String,
+    passwordHash: String,
+    trackId: String,
+    eventId: String,
+  },
+  { timestamps: true }
+);
+
+StudentCoordinatorSchema.index({ email: 1, eventId: 1 }, { unique: true });
+
+const StudentCoordinator = mongoose.model(
+  "StudentCoordinator",
+  StudentCoordinatorSchema
+);
+
+
 // prevent duplicate chair per event
 SessionChairSchema.index({ email: 1, eventId: 1 }, { unique: true });
+const TrackSchema = new mongoose.Schema(
+  {
+    id: String,        // display ID (002)
+    title: String,
+    description: String,
+  },
+  { _id: true }        // 🔥 FORCE MongoDB _id
+);
 
 const EventSchema = new mongoose.Schema(
   {
@@ -48,9 +76,73 @@ const EventSchema = new mongoose.Schema(
     tracks: Array,
     sessionChairs: Array,
     participants: Object,
+    studentCoordinators: Array,
   },
   { timestamps: true }
 );
+
+const ParticipantSchema = new mongoose.Schema(
+  {
+    eventId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Event",
+      required: true,
+      index: true,
+    },
+    trackId: {
+      type: String,
+      required: true,
+      index: true,
+    },
+
+    // ownership
+    createdBy: {
+      type: String, // student coordinator email
+      required: true,
+      index: true,
+    },
+
+    // presenter details
+    paperId: { type: String, required: true },
+    paperTitle: { type: String, required: true },
+    presenterName: { type: String, required: true },
+    email: { type: String, required: true },
+    phone: String,
+    institute: String,
+    branch: String,
+    mode: String,
+    submissionLink: String,
+
+    coAuthors: [
+      {
+        name: String,
+        email: String,
+      },
+    ],
+
+    // workflow
+    status: {
+      type: String,
+      enum: ["DRAFT", "SUBMITTED", "EVALUATED"],
+      default: "DRAFT",
+      index: true,
+    },
+
+    assessment: {
+      total: Number,
+      remarks: String,
+    },
+  },
+  { timestamps: true }
+);
+
+// enforce integrity
+ParticipantSchema.index(
+  { eventId: 1, trackId: 1, paperId: 1 },
+  { unique: true }
+);
+
+const Participant = mongoose.model("Participant", ParticipantSchema);
 
 const SessionChair = mongoose.model("SessionChair", SessionChairSchema);
 const Event = mongoose.model("Event", EventSchema);
@@ -92,6 +184,53 @@ app.post("/api/admin/events", async (req, res) => {
       });
     }
 
+
+  StudentCoordinatorSchema.index(
+    { email: 1, eventId: 1 },
+    { unique: true }
+  );
+
+
+  for (const sc of eventData.studentCoordinators || []) {
+  const exists = await StudentCoordinator.findOne({
+    email: sc.email,
+    eventId: event._id.toString(),
+  });
+
+  if (!exists) {
+    await StudentCoordinator.create({
+      name: sc.name,
+      email: sc.email,
+      phone: sc.phone,
+      passwordHash: hashPassword(sc.password),
+      trackId: sc.trackId,
+      eventId: event._id.toString(),
+    });
+  }
+
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: process.env.MAIL_USER,
+      pass: process.env.MAIL_PASS,
+    },
+  });
+
+  await transporter.sendMail({
+    from: `"CARE System" <${process.env.MAIL_USER}>`,
+    to: sc.email,
+    subject: "CARE Student Coordinator Access",
+    html: `
+      <p>Hello ${sc.name},</p>
+      <p>You have been assigned as <b>Student Coordinator</b>.</p>
+      <p><b>Password:</b> ${sc.password}</p>
+      <p>Please login to CARE.</p>
+    `,
+  });
+}
+
+
+
     res.status(201).json({
       success: true,
       event,
@@ -107,7 +246,7 @@ app.post("/api/login", async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Admin login
+    /* ---------------- ADMIN ---------------- */
     if (
       email === process.env.ADMIN_EMAIL &&
       password === process.env.ADMIN_PASS
@@ -115,29 +254,45 @@ app.post("/api/login", async (req, res) => {
       return res.json({ success: true, role: "admin" });
     }
 
+    const hashed = hashPassword(password || "");
+
+    /* ---------------- STUDENT COORDINATOR ---------------- */
+    const student = await StudentCoordinator.findOne({ email });
+    if (student && student.passwordHash === hashed) {
+      return res.json({
+        success: true,
+        role: "studentCoordinator",
+        student: {
+          email: student.email,
+          eventId: student.eventId,
+          trackId: student.trackId,
+        },
+      });
+    }
+
+    /* ---------------- SESSION CHAIR ---------------- */
     const chair = await SessionChair.findOne({ email });
-    if (!chair) {
-      return res.status(404).json({ success: false, message: "Session Chair not found" });
+    if (chair && chair.passwordHash === hashed) {
+      return res.json({
+        success: true,
+        role: "sessionChair",
+        chair: {
+          email: chair.email,
+          type: chair.type,
+          trackId: chair.trackId,
+          eventId: chair.eventId,
+        },
+      });
     }
 
-    if (chair.passwordHash !== hashPassword(password || "")) {
-      return res.status(401).json({ success: false, message: "Invalid password" });
-    }
-
-    res.json({
-      success: true,
-      role: "sessionChair",
-      chair: {
-        name: chair.name,
-        email: chair.email,
-        type: chair.type,
-        trackId: chair.trackId,
-        eventId: chair.eventId,
-      },
+    /* ---------------- INVALID ---------------- */
+    return res.status(401).json({
+      success: false,
+      message: "Invalid email or password",
     });
   } catch (err) {
-    console.error("❌ Login error:", err);
-    res.status(500).json({ success: false });
+    console.error("LOGIN ERROR:", err);
+    return res.status(500).json({ success: false });
   }
 });
 
@@ -152,12 +307,15 @@ app.post("/api/auth/send-otp", async (req, res) => {
   }
 
   const chair = await SessionChair.findOne({ email });
-  if (!chair) {
+  const student = await StudentCoordinator.findOne({ email });
+
+  if (!chair && !student) {
     return res.status(404).json({
       success: false,
       message: "Email not registered",
     });
   }
+
 
  
 
@@ -214,6 +372,15 @@ app.post("/api/auth/verify-otp", async (req, res) => {
   if (email === "admin@csit.in") {
     return res.json({ success: true, role: "admin" });
   }
+
+  const student = await StudentCoordinator.findOne({ email });
+  if (student) {
+    return res.json({
+      success: true,
+      role: "studentCoordinator",
+    });
+  }
+
 
   const chair = await SessionChair.findOne({ email });
   if (!chair) {
@@ -299,6 +466,83 @@ app.put("/api/admin/events/:id", async (req, res) => {
   }
 });
 
+/*  STUDENT SAVE PARTICIPANTS  */
+app.post("/api/student/participants", async (req, res) => {
+  try {
+    const {
+      eventId,
+      trackId,
+      submittedBy,
+      ...participantData
+    } = req.body;
+
+    if (!eventId || !trackId || !submittedBy) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing eventId, trackId, or submittedBy",
+      });
+    }
+
+    const participant = await Participant.create({
+      ...participantData,
+      eventId: new mongoose.Types.ObjectId(eventId),
+      trackId: trackId,
+      createdBy: submittedBy,
+    });
+
+    console.log("✅ PARTICIPANT SAVED:", participant._id);
+
+    res.json({ success: true, participant });
+  } catch (err) {
+    console.error("❌ PARTICIPANT INSERT ERROR:", err.message);
+    res.status(400).json({
+      success: false,
+      message: err.message,
+    });
+  }
+});
+
+app.put("/api/student/participants/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const updated = await Participant.findByIdAndUpdate(
+      id,
+      { $set: req.body },
+      {
+        new: true,
+        runValidators: true,
+        context: "query",
+      }
+    );
+
+    if (!updated) {
+      return res.status(404).json({
+        success: false,
+        message: "Participant not found",
+      });
+    }
+
+    res.json({ success: true, participant: updated });
+  } catch (err) {
+    console.error("❌ PARTICIPANT UPDATE ERROR:", err.message);
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
+
+app.delete("/api/student/participants/:id", async (req, res) => {
+  try {
+    await Participant.findByIdAndDelete(req.params.id);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
+
+
+
 /* 4️⃣ Session Chair Dashboard */
 app.get("/api/session/:email", async (req, res) => {
   try {
@@ -312,7 +556,9 @@ app.get("/api/session/:email", async (req, res) => {
       return res.status(404).json({ success: false, message: "Event not found" });
     }
 
-    const participants = event.participants?.[chair.trackId] || [];
+    const block = event.participants?.[chair.trackId] || {};
+    const participants = block.list || [];
+
     const track = event.tracks.find(t => t.id === chair.trackId) || null;
 
     res.json({ success: true, chair, track, participants });
@@ -322,7 +568,114 @@ app.get("/api/session/:email", async (req, res) => {
   }
 });
 
+app.get("/api/student/participants", async (req, res) => {
+  const { eventId, trackId } = req.query;
+
+if (!eventId || !trackId) {
+  return res.status(400).json({
+    success: false,
+    message: "Missing eventId or trackId",
+  });
+}
+const participants = await Participant.find({
+  eventId: new mongoose.Types.ObjectId(eventId),
+  trackId: trackId
+}).sort({ createdAt: 1 });
+
+  res.json({ success: true, participants });
+});
+
+
+/*  STUDENT COORDINATOR DASHBOARD FETCH  */
+app.get("/api/student/session/:email", async (req, res) => {
+  try {
+    const student = await StudentCoordinator.findOne({
+      email: req.params.email,
+    });
+
+    if (!student) {
+      return res.status(404).json({
+        success: false,
+        message: "Student coordinator not found",
+      });
+    }
+
+    const event = await Event.findById(student.eventId);
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    const track = event.tracks.find(
+  (t) => String(t.id) === String(student.trackId)
+);
+
+if (!track) {
+  console.error("❌ TRACK NOT FOUND", {
+    studentTrackId: student.trackId,
+    availableTracks: event.tracks.map(t => ({
+      id: t.id,
+      _id: t._id.toString(),
+      title: t.title,
+    })),
+  });
+
+  return res.status(404).json({
+    success: false,
+    message: "Assigned track not found",
+  });
+}
+
+
+    if (!track) {
+      return res.status(404).json({
+        success: false,
+        message: "Assigned track not found",
+      });
+    }
+
+    const participants = await Participant.find({
+      eventId: student.eventId,
+      trackId: student.trackId,   // ✅ STRING "002"
+    }).sort({ createdAt: 1 });
+
+
+
+    res.json({
+      success: true,
+      student: {
+        email: student.email,
+        eventId: student.eventId,
+        trackId: student.trackId,
+      },
+      event: {
+        _id: event._id,          // ✅ MongoDB ID
+        title: event.title,
+        date: event.date,
+      },
+      track: {
+        _id: track._id,          // ✅ MongoDB ID
+        id: track.id,            // display ID (T1, etc.)
+        title: track.title,
+        description: track.description,
+      },
+      participants,
+    });
+
+
+  } catch (err) {
+    console.error("❌ Student session fetch error:", err);
+    res.status(500).json({ success: false });
+  }
+});
+
+
+
 /* 5️⃣ Admin: Fetch All Events (USED BY DASHBOARD) */
+
+
 app.get("/api/admin/events", async (_req, res) => {
   try {
     const events = await Event.find().sort({ createdAt: -1 }).lean();
@@ -341,6 +694,15 @@ app.get("/api/admin/events", async (_req, res) => {
     });
   }
 });
+
+app.get("/api/admin/participants/:eventId", async (req, res) => {
+  const participants = await Participant.find({
+    eventId: req.params.eventId,
+  });
+
+  res.json({ success: true, participants });
+});
+
 
 /* ------------------------------- Server Start --------------------------- */
 const PORT = process.env.PORT || 5000;

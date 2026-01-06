@@ -71,6 +71,14 @@ export default function Login() {
       navigate("/session");
     }
 
+    if (data.role === "studentCoordinator") {
+      sessionStorage.setItem("care_role", "studentCoordinator");
+      sessionStorage.setItem("care_email", email);
+      window.location.href = "/student.html";
+    }
+
+
+
     } catch (err) {
       console.error("Login error:", err);
       alert("⚠️ Server connection failed");
@@ -102,8 +110,15 @@ export default function Login() {
     sessionStorage.setItem("care_email", email);
 
     setTimeout(() => {
-      navigate(data.role === "admin" ? "/dashboard" : "/session");
+      if (data.role === "admin") {
+        navigate("/dashboard");
+      } else if (data.role === "sessionChair") {
+        navigate("/session");
+      } else if (data.role === "studentCoordinator") {
+        navigate("/student");
+      }
     }, 700);
+
 
     return true;
   } catch (err) {
