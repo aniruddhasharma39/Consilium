@@ -58,23 +58,45 @@
 
     <!-- ================= MAIN ================= -->
     <main class="px-6 py-6 space-y-6">
-      <div
-        class="bg-white/95 border border-green-100 rounded-2xl p-5 shadow-sm"
-      >
-        <div class="flex items-start justify-between">
-          <div>
-            <div id="trackTitle" class="text-xl font-semibold text-green-700"></div>
-            <div id="eventTitle" class="text-sm font-semibold text-gray-700 mt-1"></div>
-            <div id="trackDesc" class="text-sm text-gray-600 mt-1"></div>
-          </div>
+      <div class="bg-white/95 border border-green-100 rounded-2xl p-5 shadow-sm">
+  <div class="flex items-start justify-between gap-6">
 
-          <button
-            onclick="openModal()"
-            class="px-4 py-2 bg-green-600 text-white rounded-md font-semibold hover:bg-green-700"
-          >
-            Add Participant
-          </button>
-        </div>
+    <!-- LEFT: Event details + Session Chairs (SIDE BY SIDE) -->
+    <div class="flex items-start gap-6">
+
+      <!-- Event / Track Info -->
+      <div class="max-w-2xl">
+        <div
+          id="trackTitle"
+          class="text-xl font-semibold text-green-700"
+        ></div>
+
+        <div
+          id="eventTitle"
+          class="text-sm font-semibold text-gray-700 mt-1"
+        ></div>
+
+        <div
+          id="trackDesc"
+          class="text-sm text-gray-600 mt-2 max-w-xl break-words leading-relaxed text-justify"
+        ></div>
+      </div>
+
+      <!-- Session Chairs (NEXT TO EVENT DETAILS) -->
+      <div class="min-w-[260px]">
+        <div
+          id="sessionChairsBlock"
+          class="flex gap-3 flex-wrap"
+        ></div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: Add button (UNCHANGED POSITION) -->
+
+  </div>
+</div>
+
 <!-- ===== Search / Filter / Sort Controls ===== -->
 <div class="flex flex-wrap gap-3 items-center my-4">
 
@@ -111,19 +133,36 @@
 
 </div>
 
+<div class="relative">
 
+  <!-- TABLE HEADER -->
+  <div
+    class="grid grid-cols-[50px_90px_160px_260px_180px_90px_auto]
+           gap-2 text-xs font-semibold text-gray-600 border-b pb-2 pr-10"
+  >
+    <div>S.no</div>
+    <div>Paper ID</div>
+    <div>Presenter</div>
+    <div>Paper Title</div>
+    <div>Institute</div>
+    <div>Mode</div>
+    <div>Actions</div>
+  </div>
 
-        <div
-          class="grid grid-cols-[50px_90px_160px_260px_180px_90px_auto] gap-2 text-xs font-semibold text-gray-600 border-b pb-2"
-        >
-          <div>S.no</div>
-          <div>Paper ID</div>
-          <div>Presenter</div>
-          <div>Paper Title</div>
-          <div>Institute</div>
-          <div>Mode</div>
-          <div>Actions</div>
-        </div>
+  <!-- ADD PARTICIPANT BUTTON (OUTSIDE GRID) -->
+  <button
+    onclick="openModal()"
+    class="absolute top-0 right-0
+           w-8 h-8 flex items-center justify-center
+           bg-green-600 text-white rounded-lg
+           text-lg font-bold
+           hover:bg-green-700 transition"
+    title="Add Participant"
+  >
+    +
+  </button>
+
+</div>
 
         <div id="participantList" class="mt-4 space-y-3"></div>
       </div>
@@ -270,6 +309,8 @@ let eventId = null;
 let trackId = null;
 let data = [];
 let editParticipantId = null;
+let sessionChairs = [];
+
 
 
 
@@ -281,6 +322,54 @@ let editParticipantId = null;
 const modeFilter = document.getElementById("modeFilter");
 const sortBy = document.getElementById("sortBy");
 
+function renderSessionChairs() {
+  const block = document.getElementById("sessionChairsBlock");
+
+  if (!sessionChairs.length) {
+    block.classList.add("hidden");
+    return;
+  }
+
+  block.innerHTML = `
+    <div class="flex flex-col gap-3">
+
+  <!-- Heading ABOVE -->
+  <h3 class="text-lg font-semibold text-green-700">
+    Session Chairs
+  </h3>
+
+  <!-- Chairs grid BELOW -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    ${sessionChairs
+      .map(
+        (c) => `
+        <div class="border rounded-xl px-5 py-1 bg-green-50">
+          <div class="font-semibold text-gray-800">
+            ${c.name}
+          </div>
+
+          <div class="text-sm text-gray-600 mt-1">
+            📧 ${c.email}
+          </div>
+
+          <div
+            class="inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold
+            ${
+              c.type === "Internal"
+                ? "bg-blue-100 text-blue-700"
+                : "bg-purple-100 text-purple-700"
+            }"
+          >
+            ${c.type} Chair
+          </div>
+        </div>
+      `
+      )
+      .join("")}
+  </div>
+
+</div>`;
+}
 
 async function loadStudentSession() {
   
@@ -295,7 +384,9 @@ async function loadStudentSession() {
     return;
   }
 
-    const { event, track, participants } = dataRes;
+  const { event, track, participants, sessionChairs: chairs } = dataRes;
+  sessionChairs = chairs || [];
+
 
     // ✅ ALWAYS use MongoDB IDs
     eventId = dataRes.event._id;
@@ -307,6 +398,7 @@ async function loadStudentSession() {
       `${track.id} — ${track.title}`;
     document.getElementById("trackDesc").innerText =
       track.description || "";
+      renderSessionChairs();
 
 }
 
@@ -399,10 +491,11 @@ async function loadStudentSession() {
         ).innerText = index !== null ? "Update" : "Save";
 
         // Clear co-authors section every time
-        coAuthors.innerHTML = "";
+        coAuthorsContainer.innerHTML = "";
 
         if (index !== null) {
           const d = data[index];
+          paperId.disabled = true;
 
           // ===== Load Presenter Details =====
           pName.value = d.presenterName || "";
@@ -416,21 +509,26 @@ async function loadStudentSession() {
           submissionLink.value = d.submissionLink || "";
 
           // ===== Load Co-Authors (FIX) =====
-          if (d.coAuthors && d.coAuthors.length > 0) {
-            d.coAuthors.forEach((a) => {
-              const div = document.createElement("div");
-              div.className = "grid grid-cols-2 gap-3";
-              div.innerHTML = `
-          <input class="border rounded-md px-3 py-2" value="${a.name || ""}">
-          <input class="border rounded-md px-3 py-2" value="${a.email || ""}">
-        `;
-              coAuthors.appendChild(div);
-            });
-          }
-          coAuthors = (d.coAuthors || []).map(a => ({
-            name: a.name,
-            email: a.email,
-          }));
+          // Clear container
+        coAuthorsContainer.innerHTML = "";
+
+        if (index !== null) {
+          const d = data[index];
+
+          // Load existing co-authors as editable inputs
+          (d.coAuthors || []).forEach(a => {
+            const div = document.createElement("div");
+            div.className = "grid grid-cols-2 gap-3";
+
+            div.innerHTML = `
+              <input class="border rounded-md px-3 py-2 coauthor-name" value="${a.name || ""}">
+              <input class="border rounded-md px-3 py-2 coauthor-email" value="${a.email || ""}">
+            `;
+
+            coAuthorsContainer.appendChild(div);
+          });
+        }
+
 
         } else {
           // ===== Reset form for Add Participant =====
@@ -438,7 +536,8 @@ async function loadStudentSession() {
           document
             .querySelectorAll("input, select")
             .forEach((i) => (i.value = ""));
-          coAuthors.innerHTML = "";
+          coAuthorsContainer.innerHTML = "";
+
         }
         if (index !== null) {
           editParticipantId = data[index]._id;   // 🔥 capture Mongo ID
@@ -452,20 +551,17 @@ async function loadStudentSession() {
         modal.classList.add("hidden");
       }
 
-
       function addCoAuthor() {
-  const div = document.createElement("div");
-  div.className = "grid grid-cols-2 gap-3";
+      const div = document.createElement("div");
+      div.className = "grid grid-cols-2 gap-3";
 
-  div.innerHTML = `
-    <input class="border rounded-md px-3 py-2 coauthor-name" placeholder="Name">
-    <input class="border rounded-md px-3 py-2 coauthor-email" placeholder="Email">
-  `;
+      div.innerHTML = `
+        <input class="border rounded-md px-3 py-2 coauthor-name" placeholder="Name">
+        <input class="border rounded-md px-3 py-2 coauthor-email" placeholder="Email">
+      `;
 
-  document.getElementById("coAuthors").appendChild(div);
-}
-
-
+      coAuthorsContainer.appendChild(div);
+    }
 
 
 async function loadParticipants() {
@@ -507,32 +603,52 @@ async function deleteParticipant(index) {
 }
 
 
-      async function saveParticipant() {
+async function saveParticipant() {
 
-        coAuthors = Array.from(
-          document.querySelectorAll("#coAuthorsContainer > div")
+        const coAuthors = Array.from(
+          document.querySelectorAll("#coAuthors > div")
         ).map(div => ({
-          name: div.querySelector(".coauthor-name").value,
-          email: div.querySelector(".coauthor-email").value,
-        }));
+          name: div.querySelector(".coauthor-name")?.value.trim(),
+          email: div.querySelector(".coauthor-email")?.value.trim(),
+        })).filter(a => a.name || a.email);
+
+
 
   if (!eventId || !trackId) {
     alert("Event data still loading. Please wait.");
     return;
   }
 
-  const payload = {
-    paperId: paperId.value,
-    presenterName: pName.value,
-    paperTitle: paperTitle.value,
-    institute: instituteName.value,
-    branch: branchName.value,
-    email: pEmail.value,
-    phone: pPhone.value,
-    mode: mode.value,
-    submissionLink: submissionLink.value,
-    coAuthors,
-  };
+  const isEdit = !!editParticipantId;
+
+const payload = {
+  presenterName: pName.value,
+  paperTitle: paperTitle.value,
+  institute: instituteName.value,
+  branch: branchName.value,
+  email: pEmail.value,
+  phone: pPhone.value,
+  mode: mode.value,
+  submissionLink: submissionLink.value,
+  coAuthors,
+};
+
+if (editParticipantId) {
+  delete payload.paperId;
+  delete payload.eventId;
+  delete payload.trackId;
+}
+
+const body = isEdit
+  ? payload                       // ❌ NO paperId, eventId, trackId
+  : {
+      ...payload,
+      paperId: paperId.value,     // ✅ ONLY ON CREATE
+      eventId,
+      trackId,
+      submittedBy: studentEmail,
+    };
+
 
   const url = editParticipantId
     ? `${API_BASE}/api/student/participants/${editParticipantId}`
@@ -540,16 +656,12 @@ async function deleteParticipant(index) {
 
   const method = editParticipantId ? "PUT" : "POST";
 
-  const res = await fetch(url, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      ...payload,
-      eventId,
-      trackId,
-      submittedBy: studentEmail,
-    }),
-  });
+const res = await fetch(url, {
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
 
   const result = await res.json();
 
