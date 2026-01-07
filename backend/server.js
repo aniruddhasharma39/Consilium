@@ -707,8 +707,6 @@ app.put("/api/student/participants/:id", async (req, res) => {
   }
 });
 
-
-
 app.put("/api/session/participants/:id/assessment", async (req, res) => {
   try {
     const { assessment } = req.body;
