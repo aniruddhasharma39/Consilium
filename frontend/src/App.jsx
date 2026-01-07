@@ -2029,75 +2029,59 @@ function TrackCard({
 
                 return (
                   <div
-                    key={p.participantId}
-                    className={`p-3 rounded-md border flex items-center justify-between ${
-                      isAssessed
-                        ? "bg-green-50 border-green-300"
-                        : "bg-white border-gray-200"
-                    }`}
-                  >
-                    {/* LEFT SIDE */}
-                    <div className="flex items-start gap-3">
-                      <div className="font-medium text-gray-500 w-6">
-                        {idx + 1}.
-                      </div>
+                  key={p._id}
+                  className={`rounded-xl border p-4 shadow-sm transition hover:shadow-md ${
+                    isAssessed
+                      ? "bg-green-50 border-green-300"
+                      : "bg-white border-gray-200"
+                  }`}
+                >
+                  <div className="flex justify-between items-start">
 
-                      <div>
-                        <div className="font-semibold text-green-700">
-                          {p.participantId} • {p.presenterName}
-                        </div>
-
-                        <div className="text-sm text-gray-700">
-                          {p.paperTitle}
-                        </div>
-
-                        <div className="text-sm text-gray-600">
-                          Mode: {p.mode} • Email: {p.email}
-                        </div>
+                    {/* LEFT */}
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-semibold">
+                          Paper ID: {p.participantId}
+                        </span>
 
                         {isAssessed && (
-                          <div className="text-xs font-semibold text-green-700 mt-1">
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-green-600 text-white">
                             ✔ Assessed
-                          </div>
+                          </span>
                         )}
+                      </div>
+
+                      <div className="text-lg font-semibold text-green-700">
+                        {p.presenterName}
+                      </div>
+
+                      <div className="text-sm text-gray-700 font-medium">
+                        {p.paperTitle}
+                      </div>
+
+                      <div className="text-sm text-gray-600">
+                        {p.institute} • {p.branch}
+                      </div>
+
+                      <div className="text-xs text-gray-500">
+                        Mode: {p.mode} • {p.email}
                       </div>
                     </div>
 
-                    {/* RIGHT SIDE */}
+                    {/* RIGHT */}
                     <div className="flex items-center gap-2">
-                      <div className="flex flex-col text-xs text-gray-600">
-                        <button
-                          onClick={() => onReorderParticipant(idx, idx - 1)}
-                          disabled={isAssessed}
-                          className={`px-2 py-1 rounded border ${
-                            isAssessed
-                              ? "opacity-40 cursor-not-allowed"
-                              : ""
-                          }`}
-                        >
-                          ↑
-                        </button>
-                        <button
-                          onClick={() => onReorderParticipant(idx, idx + 1)}
-                          disabled={isAssessed}
-                          className={`px-2 py-1 rounded border mt-1 ${
-                            isAssessed
-                              ? "opacity-40 cursor-not-allowed"
-                              : ""
-                          }`}
-                        >
-                          ↓
-                        </button>
-                      </div>
-
                       <button
                         onClick={() => onOpenParticipant(idx)}
-                        className="px-3 py-2 bg-white border rounded-md text-sm"
+                        className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700"
                       >
                         Assess
                       </button>
                     </div>
+
                   </div>
+                </div>
+
                 );
               })
             )}
@@ -2208,24 +2192,102 @@ function AssessmentModal({
     setSavedMsg(true);
     setTimeout(() => setSavedMsg(false), 1200);
   };
+  const activeInput =
+  "border border-gray-300 rounded text-center py-2 bg-white focus:ring-2 focus:ring-green-300";
+
+  const disabledInput =
+    "border border-gray-200 rounded text-center py-2 bg-gray-100 text-gray-400 cursor-not-allowed";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-green-100/60 backdrop-blur-sm px-4">
       <div className="w-full max-w-3xl bg-white rounded-2xl p-6 shadow-xl">
 
         {/* PARTICIPANT DETAILS */}
-        <div className="mb-4">
-          <div className="text-lg font-semibold">
-            {p.presenterName} ({p.participantId})
-          </div>
-          <div className="text-sm text-gray-600">{p.paperTitle}</div>
-          <div className="text-sm text-gray-500">
-            Email: {p.email} • Mode: {p.mode}
-          </div>
-          <div className="text-sm text-gray-500">
-            Track: {track?.title}
-          </div>
-        </div>
+
+        <div className="mb-6 bg-green-50 border border-green-200 rounded-xl p-4">
+
+  {/* HEADER */}
+  <div className="flex justify-between items-start mb-3">
+    <div>
+      <div className="text-xl font-bold text-green-700">
+        {p.presenterName}
+      </div>
+      <div className="text-sm text-gray-600">
+        {p.institute} • {p.branch}
+      </div>
+    </div>
+
+    <span className="px-3 py-1 rounded-full bg-green-600 text-white text-sm font-semibold">
+      Paper ID: {p.participantId}
+    </span>
+  </div>
+
+  {/* PAPER DETAILS */}
+  <div className="mb-3">
+    <div className="text-sm font-semibold text-gray-700">
+      Paper Title
+    </div>
+    <div className="text-sm text-gray-800">
+      {p.paperTitle}
+    </div>
+  </div>
+
+  {/* CONTACT + MODE */}
+  <div className="grid grid-cols-2 gap-4 text-sm">
+    <div>
+      <div className="font-semibold text-gray-600">Email</div>
+      <div>{p.email}</div>
+    </div>
+
+    <div>
+      <div className="font-semibold text-gray-600">Phone</div>
+      <div>{p.phone || "—"}</div>
+    </div>
+
+    <div>
+      <div className="font-semibold text-gray-600">Presentation Mode</div>
+      <div>{p.mode}</div>
+    </div>
+
+    <div>
+      <div className="font-semibold text-gray-600">Submission</div>
+      {p.submissionLink ? (
+        <a
+          href={p.submissionLink}
+          target="_blank"
+          rel="noreferrer"
+          className="text-green-700 underline"
+        >
+          Open Drive Folder
+        </a>
+      ) : (
+        <span>—</span>
+      )}
+    </div>
+  </div>
+
+  {/* CO-AUTHORS */}
+  <div className="mt-4">
+    <div className="font-semibold text-gray-600 mb-1">
+      Co-Authors
+    </div>
+
+    {p.coAuthors && p.coAuthors.length > 0 ? (
+      <ul className="list-disc list-inside text-sm text-gray-700">
+        {p.coAuthors.map((c, i) => (
+          <li key={i}>
+            {c.name} ({c.email})
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <div className="text-sm text-gray-500 italic">
+        No co-authors added
+      </div>
+    )}
+  </div>
+</div>
+
 
         {/* MODE */}
         <div className="flex gap-4 mb-4">
@@ -2248,22 +2310,39 @@ function AssessmentModal({
         </div>
 
         {/* CRITERIA */}
+        <div className="text-xs text-gray-500 mb-1">
+          {assessmentMode === "criteria"
+            ? "Criteria-based marking enabled"
+            : "Criteria disabled in direct marking"}
+        </div>
+
         <div className="grid grid-cols-5 gap-3 mb-4">
           {form.criteria.map((val, i) => (
             <input
-              key={i}
-              type="number"
-              min={0}
-              max={10}
-              disabled={assessmentMode !== "criteria"}
-              value={val}
-              onChange={(e) => setCriteria(i, e.target.value)}
-              className="border rounded text-center py-2"
-            />
+            key={i}
+            type="number"
+            min={0}
+            max={10}
+            value={val}
+            disabled={assessmentMode !== "criteria"}
+            onChange={(e) => setCriteria(i, e.target.value)}
+            className={
+              assessmentMode === "criteria"
+                ? activeInput
+                : disabledInput
+            }
+          />
+
           ))}
         </div>
 
         {/* TOTAL */}
+        <div className="text-xs text-gray-500 mb-1">
+          {assessmentMode === "direct"
+            ? "Direct total marking enabled"
+            : "Total locked in criteria mode"}
+        </div>
+
         <div className="mb-4 flex items-center gap-2">
           <label>Total</label>
           <input
@@ -2271,9 +2350,13 @@ function AssessmentModal({
             min={0}
             max={50}
             value={form.total}
-            readOnly={assessmentMode === "criteria"}
+            disabled={assessmentMode === "criteria"}
             onChange={(e) => setDirectTotal(e.target.value)}
-            className="border rounded px-2 py-1 w-24"
+            className={
+              assessmentMode === "direct"
+                ? "border border-gray-300 rounded px-2 py-1 w-24 bg-white focus:ring-2 focus:ring-green-300"
+                : "border border-gray-200 rounded px-2 py-1 w-24 bg-gray-100 text-gray-400 cursor-not-allowed"
+            }
           />
           / 50
         </div>
@@ -2463,6 +2546,33 @@ function SessionChairConsole() {
   const [error, setError] = useState(null);
   const [showSummary, setShowSummary] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const normalizeParticipants = (list) =>
+  list.map((p) => ({
+    _id: p._id,
+
+    // presenter
+    presenterName: p.presenterName,
+    email: p.email,
+    phone: p.phone || null,
+    institute: p.institute,
+    branch: p.branch,
+
+    // paper
+    participantId: p.paperId,
+    paperTitle: p.paperTitle,
+    mode: p.mode,
+    submissionLink: p.submissionLink || null,
+
+    // team
+    coAuthors: Array.isArray(p.coAuthors) ? p.coAuthors : [],
+
+    // assessment
+    present: true,
+    assessment: {
+      ...(p.assessment || {}),
+      _saved: typeof p.assessment?.total === "number",
+    },
+  }));
 
 
 
@@ -2493,7 +2603,13 @@ function SessionChairConsole() {
 
         setChair(data.chair || {});
         setTrack(data.track || {});
-        setParticipants(Array.isArray(data.participants) ? data.participants : []);
+
+        const pRes = await fetch(
+          `http://localhost:5000/api/student/participants?eventId=${data.chair.eventId}&trackId=${data.chair.trackId}`
+        );
+
+        const pData = await pRes.json();
+        setParticipants(normalizeParticipants(pData.participants || []));
         setError(null);
       } catch (err) {
         console.error("Failed loading session data:", err);
@@ -2504,6 +2620,7 @@ function SessionChairConsole() {
     };
 
     load();
+    
   }, []);
 
   /* ---------------- LOGOUT (FIXED) ---------------- */
@@ -2545,31 +2662,26 @@ function SessionChairConsole() {
     setParticipants(arr);
   };
 
-  const persistParticipants = async (arr) => {
-    if (!chair || !chair.eventId) return;
-    try {
-      await fetch(
-        `http://localhost:5000/api/admin/events/${encodeURIComponent(
-          chair.eventId
-        )}`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            participants: {
-              [track.id]: arr.map((p) => {
-                const cp = { ...p };
-                delete cp.file;
-                return cp;
-              }),
-            },
-          }),
-        }
-      );
-    } catch (err) {
-      console.error("Error persisting participants:", err);
-    }
-  };
+  const persistParticipants = async (idx, arr) => {
+  const p = arr[idx];
+  if (!p?._id) return;
+
+  try {
+    await fetch(
+      `http://localhost:5000/api/session/participants/${p._id}/assessment`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          assessment: p.assessment,
+        }),
+      }
+    );
+  } catch (err) {
+    console.error("Error saving assessment:", err);
+  }
+};
+
 
 const saveAssessmentAndProceed = async (idx, assessmentObj) => {
   const arr = [...participants];

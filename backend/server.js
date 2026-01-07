@@ -172,16 +172,25 @@ app.post("/api/admin/events", async (req, res) => {
       });
 
       if (exists) continue;
+      if (!chair.password) {
+  console.warn(
+    "⚠️ Session chair missing password, skipping:",
+    chair.email
+  );
+  continue;
+}
 
-      await SessionChair.create({
-        name: chair.name,
-        email: chair.email,
-        phone: chair.phone,
-        type: chair.type,
-        passwordHash: hashPassword(chair.password),
-        trackId: chair.trackId,
-        eventId: event._id.toString(),
-      });
+await SessionChair.create({
+  name: chair.name,
+  email: chair.email.trim().toLowerCase(),
+  phone: chair.phone,
+  type: chair.type,
+  passwordHash: hashPassword(chair.password),
+  trackId: chair.trackId,
+  eventId: event._id.toString(),
+});
+
+
     }
 
 
@@ -198,14 +207,23 @@ app.post("/api/admin/events", async (req, res) => {
   });
 
   if (!exists) {
-    await StudentCoordinator.create({
-      name: sc.name,
-      email: sc.email,
-      phone: sc.phone,
-      passwordHash: hashPassword(sc.password),
-      trackId: sc.trackId,
-      eventId: event._id.toString(),
-    });
+    if (!sc.password) {
+  console.warn(
+    "⚠️ Student coordinator missing password, skipping:",
+    sc.email
+  );
+  continue; // 🔥 skip only this user, not whole event
+}
+
+await StudentCoordinator.create({
+  name: sc.name,
+  email: sc.email.trim().toLowerCase(),
+  phone: sc.phone,
+  passwordHash: hashPassword(sc.password),
+  trackId: sc.trackId,
+  eventId: event._id.toString(),
+});
+
   }
 
   const transporter = nodemailer.createTransport({
@@ -257,7 +275,7 @@ app.post("/api/login", async (req, res) => {
     const hashed = hashPassword(password || "");
 
     /* ---------------- STUDENT COORDINATOR ---------------- */
-    const student = await StudentCoordinator.findOne({ email });
+    const student = await StudentCoordinator.findOne({ email }).lean();
     if (student && student.passwordHash === hashed) {
       return res.json({
         success: true,
@@ -271,7 +289,7 @@ app.post("/api/login", async (req, res) => {
     }
 
     /* ---------------- SESSION CHAIR ---------------- */
-    const chair = await SessionChair.findOne({ email });
+    const chair = await SessionChair.findOne({ email }).lean();
     if (chair && chair.passwordHash === hashed) {
       return res.json({
         success: true,
@@ -305,16 +323,18 @@ app.post("/api/auth/send-otp", async (req, res) => {
       message: "Contact admin to reset password.",
     });
   }
+  const chair = await SessionChair.findOne({ email }).lean();
+  const student = await StudentCoordinator.findOne({ email }).lean();
 
-  const chair = await SessionChair.findOne({ email });
-  const student = await StudentCoordinator.findOne({ email });
 
   if (!chair && !student) {
-    return res.status(404).json({
-      success: false,
-      message: "Email not registered",
-    });
-  }
+  console.log("OTP failed for email:", email);
+  return res.status(404).json({
+    success: false,
+    message: "Email not registered",
+  });
+}
+
 
 
  
@@ -485,10 +505,12 @@ app.post("/api/student/participants", async (req, res) => {
 
     const participant = await Participant.create({
       ...participantData,
+      paperId: participantData.paperId.trim(), // ✅ FIX
       eventId: new mongoose.Types.ObjectId(eventId),
-      trackId: trackId,
+      trackId,
       createdBy: submittedBy,
     });
+
 
     console.log("✅ PARTICIPANT SAVED:", participant._id);
 
@@ -502,42 +524,22 @@ app.post("/api/student/participants", async (req, res) => {
   }
 });
 
-
 app.put("/api/student/participants/:id", async (req, res) => {
   try {
-    // ✅ STRICT WHITELISTING
-    const {
-      presenterName,
-      paperTitle,
-      institute,
-      branch,
-      email,
-      phone,
-      mode,
-      submissionLink,
-      coAuthors,
-      status,
-      assessment,
-    } = req.body;
-
     const updated = await Participant.findByIdAndUpdate(
       req.params.id,
       {
-        $set: {
-          presenterName,
-          paperTitle,
-          institute,
-          branch,
-          email,
-          phone,
-          mode,
-          submissionLink,
-          coAuthors,
-          status,
-          assessment,
-        },
+        presenterName: req.body.presenterName,
+        paperTitle: req.body.paperTitle,
+        institute: req.body.institute,
+        branch: req.body.branch,
+        email: req.body.email,
+        phone: req.body.phone,
+        mode: req.body.mode,
+        submissionLink: req.body.submissionLink,
+        coAuthors: req.body.coAuthors,
       },
-      { new: true }   // ❗ REMOVE runValidators
+      { new: true, runValidators: false }
     );
 
     if (!updated) {
@@ -547,14 +549,51 @@ app.put("/api/student/participants/:id", async (req, res) => {
       });
     }
 
-    res.json({ success: true, participant: updated });
+    res.json({
+      success: true,
+      participant: updated,
+    });
   } catch (err) {
-    console.error("❌ UPDATE ERROR:", err);
-    res.status(400).json({ success: false, message: err.message });
+    console.error("❌ STUDENT UPDATE ERROR:", err);
+    res.status(500).json({
+      success: false,
+      message: "Failed to update participant",
+    });
   }
 });
 
 
+
+app.put("/api/session/participants/:id/assessment", async (req, res) => {
+  try {
+    const { assessment } = req.body;
+
+    const updated = await Participant.findByIdAndUpdate(
+      req.params.id,
+      { assessment },               // ✅ update ONLY assessment
+      { new: true, runValidators: false }
+    );
+
+    if (!updated) {
+      return res.status(404).json({
+        success: false,
+        message: "Participant not found",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Participant updated successfully",
+      participant: updated,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      success: false,
+      message: "Server error while updating assessment",
+    });
+  }
+});
 
 
 
@@ -575,25 +614,29 @@ app.get("/api/session/:email", async (req, res) => {
   try {
     const chair = await SessionChair.findOne({ email: req.params.email });
     if (!chair) {
-      return res.status(404).json({ success: false, message: "Session chair not found" });
+      return res.status(404).json({ success: false });
     }
 
     const event = await Event.findById(chair.eventId);
     if (!event) {
-      return res.status(404).json({ success: false, message: "Event not found" });
+      return res.status(404).json({ success: false });
     }
 
-    const block = event.participants?.[chair.trackId] || {};
-    const participants = block.list || [];
+    const track = event.tracks.find(
+      (t) => String(t.id) === String(chair.trackId)
+    );
 
-    const track = event.tracks.find(t => t.id === chair.trackId) || null;
-
-    res.json({ success: true, chair, track, participants });
-  } catch (error) {
-    console.error("❌ Session fetch error:", error);
+    res.json({
+      success: true,
+      chair,
+      track,
+    });
+  } catch (err) {
+    console.error(err);
     res.status(500).json({ success: false });
   }
 });
+
 
 app.get("/api/student/participants", async (req, res) => {
   const { eventId, trackId } = req.query;
@@ -678,6 +721,7 @@ if (!track) {
     res.json({
       success: true,
       student: {
+        name: student.name,
         email: student.email,
         eventId: student.eventId,
         trackId: student.trackId,
@@ -704,6 +748,33 @@ if (!track) {
   }
 });
 
+// ✅ Session Chair: Fetch participants for assessment
+app.get("/api/session/participants", async (req, res) => {
+  try {
+    const { eventId, trackId } = req.query;
+
+    if (!eventId || !trackId) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing eventId or trackId",
+      });
+    }
+
+    const participants = await Participant.find({
+      eventId: new mongoose.Types.ObjectId(eventId),
+      trackId,
+    }).sort({ createdAt: 1 });
+
+    res.json({
+      success: true,
+      participants,
+    });
+  } catch (err) {
+    console.error("❌ Session participant fetch error:", err);
+    res.status(500).json({ success: false });
+  }
+});
+
 
 
 /* 5️⃣ Admin: Fetch All Events (USED BY DASHBOARD) */
@@ -718,6 +789,7 @@ app.get("/api/admin/events", async (_req, res) => {
     res.json({
       success: true,
       events,
+
     });
   } catch (err) {
     console.error("❌ Admin fetch events error:", err);
@@ -727,6 +799,8 @@ app.get("/api/admin/events", async (_req, res) => {
     });
   }
 });
+
+
 
 app.get("/api/admin/participants/:eventId", async (req, res) => {
   const participants = await Participant.find({
