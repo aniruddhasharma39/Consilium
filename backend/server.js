@@ -27,7 +27,12 @@ mongoose
 const SessionChairSchema = new mongoose.Schema(
   {
     name: String,
-    email: String, // ❗ remove global unique
+   email: {
+  type: String,
+  lowercase: true,
+  trim: true,
+},
+ // ❗ remove global unique
     phone: String,
     type: String,
     passwordHash: String,
@@ -40,7 +45,12 @@ const SessionChairSchema = new mongoose.Schema(
 const StudentCoordinatorSchema = new mongoose.Schema(
   {
     name: String,
-    email: String,
+   email: {
+  type: String,
+  lowercase: true,
+  trim: true,
+},
+
     phone: String,
     passwordHash: String,
     trackId: String,
@@ -49,7 +59,10 @@ const StudentCoordinatorSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-StudentCoordinatorSchema.index({ email: 1, eventId: 1 }, { unique: true });
+StudentCoordinatorSchema.index(
+  { email: 1, trackId: 1, eventId: 1 },
+  { unique: true }
+);
 
 const StudentCoordinator = mongoose.model(
   "StudentCoordinator",
@@ -58,7 +71,11 @@ const StudentCoordinator = mongoose.model(
 
 
 // prevent duplicate chair per event
-SessionChairSchema.index({ email: 1, eventId: 1 }, { unique: true });
+SessionChairSchema.index(
+  { email: 1, trackId: 1, eventId: 1 },
+  { unique: true }
+);
+
 const TrackSchema = new mongoose.Schema(
   {
     id: String,        // display ID (002)
@@ -244,7 +261,9 @@ app.post("/api/admin/events", async (req, res) => {
 /* 2️⃣ Login (Admin + Session Chair) */
 app.post("/api/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = req.body.email.toLowerCase();
+const password = req.body.password;
+
 
     /* ---------------- ADMIN ---------------- */
     if (
@@ -297,7 +316,8 @@ app.post("/api/login", async (req, res) => {
 });
 
 app.post("/api/auth/send-otp", async (req, res) => {
-  const { email } = req.body;
+  const email = req.body.email.toLowerCase();
+
 
   if (email === "admin@csit.in") {
     return res.json({
@@ -449,22 +469,147 @@ app.post("/api/auth/verify-otp", async (req, res) => {
 /* 3️⃣ Admin: Update Event (SAFE MERGE – NO DATA LOSS) */
 app.put("/api/admin/events/:id", async (req, res) => {
   try {
-    const updated = await Event.findByIdAndUpdate(
-      req.params.id,
-      { $set: req.body },   // ✅ prevents document overwrite
+    const incoming = req.body;
+    const eventId = req.params.id;
+
+    const oldEvent = await Event.findById(eventId);
+    if (!oldEvent) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    /* ===================== SESSION CHAIR SYNC ===================== */
+
+    const incomingChairs = incoming.sessionChairs || [];
+
+    const normalizedChairs = incomingChairs.map(c => ({
+      ...c,
+      email: c.email.toLowerCase().trim(),
+    }));
+
+    const dbChairs = await SessionChair.find({ eventId });
+
+    const dbChairMap = new Map(
+      dbChairs.map(c => [`${c.email}-${c.trackId}`, c])
+    );
+
+    const incomingChairKeys = new Set(
+      normalizedChairs.map(c => `${c.email}-${c.trackId}`)
+    );
+
+    // UPSERT CHAIRS
+    for (const c of normalizedChairs) {
+      const key = `${c.email}-${c.trackId}`;
+
+      if (!dbChairMap.has(key)) {
+        await SessionChair.create({
+          name: c.name,
+          email: c.email,
+          phone: c.phone,
+          type: c.type,
+          passwordHash: hashPassword(c.password),
+          trackId: c.trackId,
+          eventId,
+        });
+      } else {
+        await SessionChair.updateOne(
+          { email: c.email, trackId: c.trackId, eventId },
+          {
+            $set: {
+              name: c.name,
+              phone: c.phone,
+              type: c.type,
+            },
+          }
+        );
+      }
+    }
+
+    // DELETE REMOVED CHAIRS
+    for (const db of dbChairs) {
+      const key = `${db.email}-${db.trackId}`;
+      if (!incomingChairKeys.has(key)) {
+        await SessionChair.deleteOne({ _id: db._id });
+      }
+    }
+
+    /* ===================== STUDENT COORDINATOR SYNC ===================== */
+
+    const incomingStudents = incoming.studentCoordinators || [];
+
+    const normalizedStudents = incomingStudents.map(s => ({
+      ...s,
+      email: s.email.toLowerCase().trim(),
+    }));
+
+    const dbStudents = await StudentCoordinator.find({ eventId });
+
+    const dbStudentMap = new Map(
+      dbStudents.map(s => [`${s.email}-${s.trackId}`, s])
+    );
+
+    const incomingStudentKeys = new Set(
+      normalizedStudents.map(s => `${s.email}-${s.trackId}`)
+    );
+
+    // UPSERT STUDENTS
+    for (const s of normalizedStudents) {
+      const key = `${s.email}-${s.trackId}`;
+
+      if (!dbStudentMap.has(key)) {
+        await StudentCoordinator.create({
+          name: s.name,
+          email: s.email,
+          phone: s.phone,
+          passwordHash: hashPassword(s.password),
+          trackId: s.trackId,
+          eventId,
+        });
+      } else {
+        await StudentCoordinator.updateOne(
+          { email: s.email, trackId: s.trackId, eventId },
+          {
+            $set: {
+              name: s.name,
+              phone: s.phone,
+            },
+          }
+        );
+      }
+    }
+
+    // DELETE REMOVED STUDENTS
+    for (const db of dbStudents) {
+      const key = `${db.email}-${db.trackId}`;
+      if (!incomingStudentKeys.has(key)) {
+        await StudentCoordinator.deleteOne({ _id: db._id });
+      }
+    }
+
+    /* ===================== EVENT UPDATE ===================== */
+
+    const updatedEvent = await Event.findByIdAndUpdate(
+      eventId,
+      { $set: incoming },
       { new: true }
     );
 
-    if (!updated) {
-      return res.status(404).json({ success: false, message: "Event not found" });
-    }
+    res.json({
+      success: true,
+      event: updatedEvent,
+    });
 
-    res.json({ success: true, event: updated });
   } catch (error) {
     console.error("❌ Update event error:", error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 });
+
 
 /*  STUDENT SAVE PARTICIPANTS  */
 app.post("/api/student/participants", async (req, res) => {
@@ -573,44 +718,55 @@ app.delete("/api/student/participants/:id", async (req, res) => {
 /* 4️⃣ Session Chair Dashboard */
 app.get("/api/session/:email", async (req, res) => {
   try {
-    const chair = await SessionChair.findOne({ email: req.params.email });
+    const chair = await SessionChair.findOne({
+      email: req.params.email.toLowerCase(),
+    });
+
     if (!chair) {
-      return res.status(404).json({ success: false, message: "Session chair not found" });
+      return res.status(404).json({
+        success: false,
+        message: "Session chair not found",
+      });
     }
 
     const event = await Event.findById(chair.eventId);
     if (!event) {
-      return res.status(404).json({ success: false, message: "Event not found" });
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
     }
 
-    const block = event.participants?.[chair.trackId] || {};
-    const participants = block.list || [];
+    // ✅ TRACK FROM EVENT
+    const track = event.tracks.find(
+      (t) => String(t.id) === String(chair.trackId)
+    );
 
-    const track = event.tracks.find(t => t.id === chair.trackId) || null;
+    if (!track) {
+      return res.status(404).json({
+        success: false,
+        message: "Track not found",
+      });
+    }
 
-    res.json({ success: true, chair, track, participants });
-  } catch (error) {
-    console.error("❌ Session fetch error:", error);
+    // ✅ PARTICIPANTS FROM PARTICIPANT COLLECTION
+    const participants = await Participant.find({
+      eventId: chair.eventId,
+      trackId: chair.trackId,
+    }).sort({ createdAt: 1 });
+
+    res.json({
+      success: true,
+      chair,
+      track,
+      participants,
+    });
+  } catch (err) {
+    console.error("❌ Session fetch error:", err);
     res.status(500).json({ success: false });
   }
 });
 
-app.get("/api/student/participants", async (req, res) => {
-  const { eventId, trackId } = req.query;
-
-if (!eventId || !trackId) {
-  return res.status(400).json({
-    success: false,
-    message: "Missing eventId or trackId",
-  });
-}
-const participants = await Participant.find({
-  eventId: new mongoose.Types.ObjectId(eventId),
-  trackId: trackId
-}).sort({ createdAt: 1 });
-
-  res.json({ success: true, participants });
-});
 
 
 /*  STUDENT COORDINATOR DASHBOARD FETCH  */
@@ -734,6 +890,19 @@ app.get("/api/admin/participants/:eventId", async (req, res) => {
   });
 
   res.json({ success: true, participants });
+});
+// ✅ Admin: Fetch Session Chairs (SOURCE OF TRUTH)
+app.get("/api/admin/session-chairs/:eventId", async (req, res) => {
+  try {
+    const chairs = await SessionChair.find({
+      eventId: req.params.eventId,
+    }).select("-passwordHash");
+
+    res.json({ success: true, chairs });
+  } catch (err) {
+    console.error("❌ Fetch session chairs error:", err);
+    res.status(500).json({ success: false });
+  }
 });
 
 

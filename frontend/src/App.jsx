@@ -1398,12 +1398,24 @@ function EventDetails({ events, setEvents }) {
   const [meetingUrl, setMeetingUrl] = useState("");
   const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
 const [selectedTrackId, setSelectedTrackId] = useState(null);
+const [sessionChairs, setSessionChairs] = useState([]);
 
   useEffect(() => {
   if (local?.tracks?.length && !selectedTrackId) {
     setSelectedTrackId(local.tracks[0].id);
   }
 }, [local, selectedTrackId]);
+useEffect(() => {
+  if (!local?._id) return;
+
+  fetch(`${API_BASE}/api/admin/session-chairs/${local._id}`)
+    .then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        setSessionChairs(data.chairs || []);
+      }
+    });
+}, [local._id]);
 
 
   useEffect(() => {
@@ -1689,7 +1701,7 @@ const [selectedTrackId, setSelectedTrackId] = useState(null);
   const track = local.tracks.find((t) => t.id === trackId);
   if (!track) return null;
 
-  const chairs = (local.sessionChairs || []).filter(
+  const chairs = (sessionChairs || []).filter(
     (c) => c.trackId === trackId
   );
 
@@ -2746,7 +2758,10 @@ function EditEventWrapper({ events, setEvents }) {
 function AppRoutes({ events, setEvents, refreshEvents }) {
   const location = useLocation();
   const hideHeader =
-    location.pathname === "/login" || location.pathname.startsWith("/session");
+  location.pathname === "/login" ||
+  location.pathname.startsWith("/session") ||
+  location.pathname.startsWith("/student");
+
   const [user, setUser] = useState({ name: "Admin", role: "admin" });
 
   const navigate = useNavigate();

@@ -11,18 +11,24 @@ export default function Login() {
   const [mode, setMode] = useState("password"); // password | otp
   const [otp, setOtp] = useState(["", "", "", ""]);
   const [otpVerified, setOtpVerified] = useState(false);
+const normalizeEmail = (email) => email.trim().toLowerCase();
 
   const sendOtp = async () => {
   if (!email) {
     alert("Please enter your email first.");
     return;
   }
-
   try {
     const res = await fetch("http://localhost:5000/api/auth/send-otp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
+     
+
+body: JSON.stringify({
+  email: normalizeEmail(email),
+}),
+
+
     });
 
     const data = await res.json();
@@ -43,14 +49,24 @@ export default function Login() {
 
 
 
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
+    const normalizedEmail = normalizeEmail(email);
     try {
       const res = await fetch("http://localhost:5000/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        
+
+
+body: JSON.stringify({
+  email: normalizedEmail,
+  password,
+}),
+
+
       });
       const data = await res.json();
 
@@ -67,14 +83,17 @@ export default function Login() {
 
     if (data.role === "sessionChair") {
       sessionStorage.setItem("care_role", "sessionChair");
-      sessionStorage.setItem("care_email", email);
+      sessionStorage.setItem("care_email", normalizedEmail);
+
       navigate("/session");
     }
 
     if (data.role === "studentCoordinator") {
       sessionStorage.setItem("care_role", "studentCoordinator");
-      sessionStorage.setItem("care_email", email);
-      window.location.href = "/student.html";
+      sessionStorage.setItem("care_email", normalizedEmail);
+
+      navigate("/student");
+
     }
 
 
@@ -86,16 +105,19 @@ export default function Login() {
       setLoading(false);
     }
   };
-
   const verifyOtp = async (otpValue) => {
   try {
     const res = await fetch("http://localhost:5000/api/auth/verify-otp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email,
-        otp: otpValue,
-      }),
+      
+
+body: JSON.stringify({
+  email: normalizeEmail(email),
+
+  otp: otpValue,
+}),
+
     });
 
     const data = await res.json();
@@ -107,7 +129,8 @@ export default function Login() {
     // success
     setOtpVerified(true);
     sessionStorage.setItem("care_role", data.role);
-    sessionStorage.setItem("care_email", email);
+    sessionStorage.setItem("care_email", normalizeEmail(email));
+
 
     setTimeout(() => {
       if (data.role === "admin") {
