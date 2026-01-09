@@ -9,9 +9,14 @@ import {
   useParams,
   useLocation,
   Navigate,
+  Outlet,
 } from "react-router-dom";
 import Login from "./Login";
 import "./index.css";
+import * as XLSX from "xlsx";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000";
 
 /* ----------------------------- Shared Header ----------------------------- */
@@ -69,6 +74,17 @@ function Header({ user, onLogout }) {
 
 /* -------------------------------- Dashboard -------------------------------- */
 function Dashboard({ events, refreshEvents }) {
+  const [participantCounts, setParticipantCounts] = useState({});
+  useEffect(() => {
+  fetch(`${API_BASE}/api/admin/events/participant-counts`)
+    .then((res) => res.json())
+    .then((data) => {
+      if (data.success) {
+        setParticipantCounts(data.counts || {});
+      }
+    });
+}, []);
+
   return (
     <main className="flex-1 px-6 py-6 w-full">
       <div className="flex items-center justify-between mb-6">
@@ -93,63 +109,79 @@ function Dashboard({ events, refreshEvents }) {
             ).reduce((acc, list) => acc + (list?.length || 0), 0);
             return (
               <div
-                key={ev._id || ev.id}
-                className="flex items-center justify-between bg-white/80 border border-green-200 rounded-2xl p-5 shadow-sm"
-              >
-                <div className="flex-1 pr-6">
-                  <h3 className="font-semibold text-green-700 text-lg">
-                    {ev.title}
-                  </h3>
-                  <p className="text-sm text-gray-600 mt-1">
-                    {ev.description || "No description"}
-                  </p>
-                  <p className="text-sm text-gray-500 mt-2">
-                    Date: {ev.date || "—"}
-                  </p>
-                </div>
+  key={ev._id || ev.id}
+  className="bg-white border border-green-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition"
+>
+  <div className="flex items-start justify-between gap-6">
 
-                <div className="flex items-center gap-8">
-                  <div className="text-center">
-                    <div className="text-sm text-gray-500">Tracks</div>
-                    <div className="text-lg font-semibold text-gray-800">
-                      {ev.tracks?.length || 0}
-                    </div>
-                  </div>
+    {/* LEFT: Event Info */}
+    <div className="flex-1 min-w-0">
+      <h3 className="text-xl font-semibold text-green-700 truncate">
+        {ev.title}
+      </h3>
 
-                  <div className="text-center">
-                    <div className="text-sm text-gray-500">Chairs</div>
-                    <div className="text-lg font-semibold text-gray-800">
-                      {ev.sessionChairs?.length || 0}
-                    </div>
-                  </div>
+      <p className="text-sm text-gray-600 mt-1 line-clamp-2 text-justify">
+        {ev.description || "No description available for this event."}
+      </p>
 
-                  <div className="text-center">
-                    <div className="text-sm text-gray-500">Participants</div>
-                    <div className="text-lg font-semibold text-gray-800">
-                      {participantsCount}
-                    </div>
-                  </div>
+      <p className="text-sm text-gray-500 mt-2">
+        Date: {ev.date || "—"}
+      </p>
+    </div>
 
-                  <div className="flex gap-3">
-  {/* VIEW DETAILS */}
-  <Link
-    to={`/event/${ev._id || ev.id}`}
-    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-semibold"
-  >
-    View Details
-  </Link>
+    {/* RIGHT: Stats + Actions */}
+    <div className="flex flex-col items-end gap-4 shrink-0">
 
-  {/* EDIT EVENT */}
-  <Link
-    to={`/edit/${ev._id || ev.id}`}
-    className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md font-semibold"
-  >
-    Edit Event
-  </Link>
+      {/* STATS */}
+      <div className="flex items-center gap-6">
+        <div className="text-center">
+          <div className="text-xs uppercase tracking-wide text-gray-500">
+            Tracks
+          </div>
+          <div className="text-lg font-semibold text-gray-800">
+            {ev.tracks?.length || 0}
+          </div>
+        </div>
+
+        <div className="text-center">
+          <div className="text-xs uppercase tracking-wide text-gray-500">
+            Chairs
+          </div>
+          <div className="text-lg font-semibold text-gray-800">
+            {ev.sessionChairs?.length || 0}
+          </div>
+        </div>
+
+        <div className="text-center">
+          <div className="text-xs uppercase tracking-wide text-gray-500">
+            Participants
+          </div>
+          <div className="text-lg font-semibold text-gray-800">
+            {participantCounts[ev._id || ev.id] || 0}
+          </div>
+        </div>
+      </div>
+
+      {/* ACTIONS */}
+      <div className="flex gap-3">
+        <Link
+          to={`/event/${ev._id || ev.id}`}
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-sm font-semibold"
+        >
+          View Details
+        </Link>
+
+        <Link
+          to={`/edit/${ev._id || ev.id}`}
+          className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md text-sm font-semibold"
+        >
+          Edit Event
+        </Link>
+      </div>
+    </div>
+  </div>
 </div>
 
-                </div>
-              </div>
             );
           })
         )}
@@ -180,6 +212,8 @@ function CreateEvent({
   ];
   const [activeStep, setActiveStep] = useState(1);
   const [completed, setCompleted] = useState([]);
+  
+
 
   // if editing an existing event, prefill
   const findEventToEdit = () => {
@@ -193,6 +227,7 @@ function CreateEvent({
     const ev = findEventToEdit();
     if (ev) {
       setEvent({
+         _id: ev._id, 
   id: ev._id || ev.id,
   title: ev.title || "",
   description: ev.description || "",
@@ -237,23 +272,42 @@ studentCoordinators: Array.isArray(ev.studentCoordinators)
   // 🔥 Auto-save helper for EDIT mode (prevents data loss on refresh)
 const persistEditEvent = async (updatedEvent) => {
   if (!isEdit) return;
+  if (!updatedEvent._id) return;
 
-  try {
-    const res = await fetch(
-      `${API_BASE}/api/admin/events/${updatedEvent.id}`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updatedEvent),
-      }
-    );
+  // 🔒 Only save TRACKS during step 2
+  if (activeStep !== 2) return;
 
-    if (!res.ok) {
-      console.error("Auto-save failed");
-    }
-  } catch (err) {
-    console.error("Auto-save error:", err);
-  }
+  console.log("AUTO SAVE TRACKS ONLY", updatedEvent._id);
+
+  await fetch(`${API_BASE}/api/admin/events/${updatedEvent._id}`, {
+  method: "PUT",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    tracks: updatedEvent.tracks,
+    sessionChairs: updatedEvent.sessionChairs,
+    studentCoordinators: updatedEvent.studentCoordinators,
+  }),
+});
+};
+
+const persistFullEditEvent = async (updatedEvent) => {
+  if (!isEdit) return;
+  if (!updatedEvent._id) return;
+
+  console.log("🔵 FULL EDIT SAVE", updatedEvent._id);
+
+  await fetch(`${API_BASE}/api/admin/events/${updatedEvent._id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: updatedEvent.title,
+      description: updatedEvent.description,
+      date: updatedEvent.date,
+      tracks: updatedEvent.tracks,
+      sessionChairs: updatedEvent.sessionChairs,
+      studentCoordinators: updatedEvent.studentCoordinators,
+    }),
+  });
 };
 
 
@@ -263,6 +317,7 @@ const persistEditEvent = async (updatedEvent) => {
   /* ---------------------------- Step 2 (Tracks) --------------------------- */
   const [tTitle, setTTitle] = useState("");
   const [tDesc, setTDesc] = useState("");
+  const [editingTrackId, setEditingTrackId] = useState(null);
   const getNextTrackId = () => {
   const existingIds = event.tracks
     .map((t) => parseInt(t.id, 10))
@@ -271,6 +326,8 @@ const persistEditEvent = async (updatedEvent) => {
   const next = existingIds.length > 0 ? Math.max(...existingIds) + 1 : 1;
   return next.toString().padStart(3, "0");
 };
+
+
 
   const addTrack = () => {
   if (!tTitle.trim() || !tDesc.trim()) {
@@ -297,6 +354,13 @@ const persistEditEvent = async (updatedEvent) => {
   setTDesc("");
 };
 
+const editTrack = (track) => {
+  setEditingTrackId(track.id);
+  setTTitle(track.title);
+  setTDesc(track.description);
+};
+
+
 
   const deleteTrack = (id) => {
     if (!confirm("Delete track and its participants/chairs?")) return;
@@ -310,11 +374,35 @@ const persistEditEvent = async (updatedEvent) => {
     ),
   };
 
+
   persistEditEvent(updated);   // 🔥 SAVE IMMEDIATELY
   return updated;
 });
 
   };
+
+  const updateTrack = () => {
+  if (!editingTrackId) return;
+
+  setEvent((ev) => ({
+    ...ev,
+    tracks: ev.tracks.map((t) =>
+      t.id === editingTrackId
+        ? {
+            ...t,                     // ✅ preserves ID
+            title: tTitle.trim(),
+            description: tDesc.trim(),
+          }
+        : t
+    ),
+  }));
+
+  setEditingTrackId(null);
+  setTTitle("");
+  setTDesc("");
+};
+
+
   const step2Valid = event.tracks.length > 0;
 
   /* -------------------------- Step 3 (Session Chairs) ---------------------- */
@@ -351,8 +439,15 @@ const genStudentPassword = (name) => {
   const emailValid = (em) => /\S+@\S+\.\S+/.test(em);
   const phoneValid = (ph) => /^\d{10}$/.test(ph);
 
-  const genChairId = () =>
-    `SCH${(event.sessionChairs.length + 1).toString().padStart(3, "0")}`;
+  const genChairId = () => {
+  const nums = event.sessionChairs
+    .map(c => parseInt(c.id?.replace("SCH", ""), 10))
+    .filter(n => !isNaN(n));
+
+  const next = nums.length > 0 ? Math.max(...nums) + 1 : 1;
+  return `SCH${next.toString().padStart(3, "0")}`;
+};
+
 
   const genAutoPassword = (name) => {
     if (!name) return "";
@@ -674,16 +769,30 @@ const step4Valid =
   };
 
   const saveEventToBackend = async (evToSave) => {
+    console.log("SAVE EVENT CALLED", {
+      isEdit,
+      eventId: evToSave._id,
+      payload: evToSave,
+    });
+
     try {
       // For edit: use PUT (if evToSave.id looks like Mongo _id), else POST
-      const existsId = evToSave.id || evToSave._id;
+      const existsId = evToSave._id;
       if (isEdit && existsId) {
         // update the event on backend
         const url = `${API_BASE}/api/admin/events/${existsId}`;
         const res = await fetch(url, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(evToSave),
+          body: JSON.stringify({
+            title: evToSave.title,
+            description: evToSave.description,
+            date: evToSave.date,
+            tracks: evToSave.tracks,
+            sessionChairs: evToSave.sessionChairs,
+            studentCoordinators: evToSave.studentCoordinators,
+          }),
+
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || "Failed to update event");
@@ -699,7 +808,12 @@ const step4Valid =
         const res = await fetch(`${API_BASE}/api/admin/events`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(evToSave),
+          body: JSON.stringify({
+            title: evToSave.title,
+            description: evToSave.description,
+            date: evToSave.date,
+            tracks: evToSave.tracks,
+          }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || "Failed to create event");
@@ -711,58 +825,51 @@ const step4Valid =
     }
   };
 
+
   const saveAndNext = async () => {
-    if (activeStep === 1) {
-      if (!step1Valid) return alert("Please complete required Basic Details.");
-      markCompleted(1);
-      setActiveStep(2);
-    } else if (activeStep === 2) {
-      if (!step2Valid) return alert("Please add at least one Track.");
-      markCompleted(2);
-      setActiveStep(3);
-    } else if (activeStep === 3) {
-      if (!step3Valid)
-        return alert(
-          "Each track must have one Internal and one External chair."
-        );
-      markCompleted(3);
-      setActiveStep(4);
-    } else if (activeStep === 4) {
-      if (!step4Valid)
-        return alert("Please add at least one participant for every track.");
-      markCompleted(4);
+  // 🔥 ALWAYS persist when editing
+  if (isEdit) {
+    await persistFullEditEvent(event);
+  }
 
-      // Save to backend: either edit or create depending on isEdit
-      const payload = {
-        ...event,
-        // ensure id is consistent when saving
-        id: event.id,
-      };
+  if (activeStep === 1) {
+    if (!step1Valid) return alert("Complete Step 1");
+    markCompleted(1);
+    setActiveStep(2);
+  } 
+  else if (activeStep === 2) {
+    if (!step2Valid) return alert("Add at least one track");
+    markCompleted(2);
+    setActiveStep(3);
+  } 
+  else if (activeStep === 3) {
+    if (!step3Valid) return alert("Fix session chairs");
+    markCompleted(3);
+    setActiveStep(4);
+  } 
+  else if (activeStep === 4) {
+    if (!step4Valid) return alert("Fix student coordinators");
 
-      const result = await saveEventToBackend(payload);
+    markCompleted(4);
+
+    if (!isEdit) {
+      // CREATE MODE ONLY
+      const result = await saveEventToBackend(event);
       if (!result.success) {
-        alert(
-          "Error uploading event to backend: " + (result.error || "Unknown")
-        );
+        alert("Save failed");
         return;
       }
-
-      if (isEdit) {
-        setSuccessMessage("✅ Changes saved successfully!");
-        setTimeout(() => {
-          setSuccessMessage("");
-          navigate("/");
-        }, 1500);
-      } else {
-        setSuccessMessage(
-          "✅ Student Coordinators added successfully! Event saved to dashboard."
-        );
-        // push to parent list if callback exists
-        if (onEventSaved) onEventSaved(result.event || payload);
-        // we may keep wizard open for more steps per your previous requirement
-      }
     }
-  };
+
+    setSuccessMessage(
+      isEdit
+        ? "✅ Event updated successfully"
+        : "✅ Event created successfully"
+    );
+    return;
+  }
+};
+
 
   useEffect(() => {
     if (successMessage) {
@@ -813,7 +920,7 @@ const step4Valid =
           })}
           <div className="mt-4">
             <Link
-              to="/"
+              to="/dashboard"
               className="text-sm text-gray-600 hover:text-green-700 hover:underline"
             >
               ← Back to Dashboard
@@ -909,13 +1016,35 @@ const step4Valid =
                 />
               </div>
               <div className="flex gap-2">
-                <button
-                  onClick={addTrack}
-                  className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
-                >
-                  Add Track
-                </button>
-              </div>
+              {editingTrackId ? (
+  <>
+    <button
+      onClick={updateTrack}
+      className="px-4 py-2 bg-yellow-500 text-white rounded"
+    >
+      Update Track
+    </button>
+    <button
+      onClick={() => {
+        setEditingTrackId(null);
+        setTTitle("");
+        setTDesc("");
+      }}
+      className="px-4 py-2 border rounded"
+    >
+      Cancel
+    </button>
+  </>
+) : (
+  <button
+    onClick={addTrack}
+    className="px-4 py-2 bg-green-600 text-white rounded"
+  >
+    Add Track
+  </button>
+)}
+
+            </div>
 
               {event.tracks.length > 0 && (
                 <div className="mt-4 space-y-2">
@@ -933,13 +1062,25 @@ const step4Valid =
                         </p>
                       </div>
                       <div className="flex flex-col items-end gap-2">
-                        <button
-                          onClick={() => deleteTrack(tr.id)}
-                          className="text-sm text-red-600 hover:underline"
-                        >
-                          Delete
-                        </button>
-                      </div>
+  <div className="flex gap-3">
+    <button
+  onClick={() => editTrack(tr)}
+  className="text-blue-600 text-sm"
+>
+  Edit
+</button>
+
+<button
+  onClick={() => deleteTrack(tr.id)}
+  className="text-red-600 text-sm"
+>
+  Delete
+</button>
+
+  </div>
+</div>
+
+        
                     </div>
                   ))}
                 </div>
@@ -1234,19 +1375,24 @@ const step4Valid =
 
         {/* Fixed Save & Next (bottom-right of viewport) */}
         <div className="fixed bottom-6 right-6 z-40">
-          <button
-            onClick={saveAndNext}
-            className={`px-6 py-3 rounded-lg font-semibold shadow-md transition ${
-              (activeStep === 1 && step1Valid) ||
-              (activeStep === 2 && step2Valid) ||
-              (activeStep === 3 && step3Valid) ||
-              (activeStep === 4 && step4Valid)
-                ? "bg-green-600 hover:bg-green-700 text-white"
-                : "bg-gray-300 text-gray-500 cursor-not-allowed"
-            }`}
-          >
-            Save & Next
-          </button>
+        <button
+          onClick={saveAndNext}
+          className={`px-6 py-3 rounded-lg font-semibold shadow-md transition ${
+            (activeStep === 1 && step1Valid) ||
+            (activeStep === 2 && step2Valid) ||
+            (activeStep === 3 && step3Valid) ||
+            (activeStep === 4 && step4Valid)
+              ? "bg-green-600 hover:bg-green-700 text-white"
+              : "bg-gray-300 text-gray-500 cursor-not-allowed"
+          }`}
+        >
+          {activeStep === 4
+            ? isEdit
+              ? "Save Changes"
+              : "Create Event"
+            : "Save & Next"}
+        </button>
+
         </div>
 
         {/* Participant Modal */}
@@ -1399,12 +1545,18 @@ function EventDetails({ events, setEvents }) {
   const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
 const [selectedTrackId, setSelectedTrackId] = useState(null);
 const [sessionChairs, setSessionChairs] = useState([]);
+const [studentCoordinator, setStudentCoordinator] = useState(null);
 
-  useEffect(() => {
-  if (local?.tracks?.length && !selectedTrackId) {
-    setSelectedTrackId(local.tracks[0].id);
+useEffect(() => {
+  if (!local || !Array.isArray(local.tracks)) return;
+  if (selectedTrackId) return;
+  
+  const firstTrack = local.tracks[0];
+  if (firstTrack?.id) {
+    setSelectedTrackId(firstTrack.id);
   }
 }, [local, selectedTrackId]);
+
 useEffect(() => {
   if (!local?._id) return;
 
@@ -1415,7 +1567,25 @@ useEffect(() => {
         setSessionChairs(data.chairs || []);
       }
     });
-}, [local._id]);
+}, [local]);
+
+useEffect(() => {
+  if (!local?._id || !selectedTrackId) return;
+
+  // 🔥 RESET before fetch
+  setStudentCoordinator(null);
+
+  fetch(
+    `${API_BASE}/api/admin/student-coordinator?eventId=${local._id}&trackId=${selectedTrackId}`
+  )
+    .then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        setStudentCoordinator(data.coordinator);
+      }
+    });
+}, [local, selectedTrackId]);
+
 
 
   useEffect(() => {
@@ -1455,6 +1625,8 @@ useEffect(() => {
       })();
     }
   }, [events, id]);
+
+  
 
   if (!local) {
     return (
@@ -1551,16 +1723,57 @@ useEffect(() => {
     return t ? t.title : "—";
   };
 
+  const toggleAssessmentLock = async (trackId) => {
+  const track = local.tracks.find((t) => t.id === trackId);
+  if (!track) return;
+
+  const res = await fetch(
+    `${API_BASE}/api/admin/tracks/${local._id}/${trackId}/lock`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ locked: !track.assessmentLocked }),
+    }
+  );
+
+  const data = await res.json();
+  if (!data.success) {
+    alert("Failed to update lock");
+    return;
+  }
+
+  // ✅ RE-FETCH EVENT FROM BACKEND (single source of truth)
+  const refreshed = await fetch(
+    `${API_BASE}/api/admin/events/${local._id}`
+  ).then((r) => r.json());
+
+  if (refreshed.success) {
+    setLocal((prev) => ({
+      ...prev,
+      tracks: refreshed.event.tracks,
+    }));
+  }
+};
+
+
+
   return (
     <div className="flex-1 p-6 overflow-auto">
       <div className="flex items-start justify-between mb-6">
-        <div>
-          <h2 className="text-2xl font-semibold text-gray-800">
-            {local.title}
-          </h2>
-          <p className="text-sm text-gray-600">{local.description}</p>
-          <p className="text-sm text-gray-500 mt-1">Date: {local.date}</p>
-        </div>
+        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+  <h2 className="text-2xl font-semibold text-gray-800">
+    {local.title}
+  </h2>
+
+  <p className="text-sm text-gray-600 text-justify mt-0">
+    {local.description}
+  </p>
+
+  <p className="text-sm text-gray-500 mt-2">
+    Date: {local.date}
+  </p>
+</div>
+
         <div className="flex items-center gap-3">
           <button
            onClick={() => navigate("/dashboard")}
@@ -1629,11 +1842,16 @@ useEffect(() => {
   <section className="flex-1 p-6 overflow-auto bg-green-50/40">
     {selectedTrackId ? (
       <TrackDetails
+        eventId={local._id}      // ✅ ADD THIS
         trackId={selectedTrackId}
         local={local}
-        setLocal={setLocal}
-        openMeetingModal={openMeetingModal}
+        studentCoordinator={studentCoordinator}
+        sessionChairs={sessionChairs}
+        onToggleAssessmentLock={toggleAssessmentLock}
       />
+
+
+
     ) : (
       <div className="text-gray-600">
         Select a track to view details
@@ -1697,81 +1915,480 @@ useEffect(() => {
       </div>
     </div>
   );
-  function TrackDetails({ trackId, local, setLocal, openMeetingModal }) {
-  const track = local.tracks.find((t) => t.id === trackId);
+  
+}
+
+function TrackDetails({
+  eventId,          // ✅ ADD THIS
+  trackId,
+  local,
+  studentCoordinator,
+  sessionChairs,
+  onToggleAssessmentLock,
+}) {
+
+
+
+  const tracks = Array.isArray(local?.tracks) ? local.tracks : [];
+  const track = tracks.find((t) => t.id === trackId);
+  const [participants, setParticipants] = useState([]);
+  const [loadingParticipants, setLoadingParticipants] = useState(true);
+  const [selectedParticipant, setSelectedParticipant] = useState(null);
+  const [sortBy, setSortBy] = useState("");
+  const [sortOrder, setSortOrder] = useState("asc");
+
+  const [filterInstitute, setFilterInstitute] = useState("");
+  const [filterBranch, setFilterBranch] = useState("");
+  const [filterMode, setFilterMode] = useState("");
+  const [marksRange, setMarksRange] = useState([0, 100]);
+  const [topLimit, setTopLimit] = useState(0); // 0 = no limit
+
+
   if (!track) return null;
 
   const chairs = (sessionChairs || []).filter(
-    (c) => c.trackId === trackId
+    (c) => String(c.trackId) === String(trackId)
+  );
+  const trackSessionChairs = sessionChairs.filter(
+  (c) => String(c.trackId) === String(trackId)
+);
+
+
+  useEffect(() => {
+  if (!eventId || !trackId) return;
+
+  const fetchParticipants = async () => {
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/admin/participants?eventId=${eventId}&trackId=${trackId}`
+      );
+
+      const data = await res.json();
+
+      if (data.success) {
+        setParticipants(data.participants);
+      } else {
+        setParticipants([]);
+      }
+    } catch (err) {
+      console.error("Failed to fetch participants", err);
+      setParticipants([]);
+    }
+  };
+
+  fetchParticipants();
+}, [eventId, trackId]);
+
+const filteredParticipants = participants
+  .filter((p) => {
+    const instituteMatch =
+      !filterInstitute ||
+      p.institute?.toLowerCase().includes(filterInstitute.toLowerCase());
+
+    const branchMatch =
+      !filterBranch ||
+      p.branch?.toLowerCase().includes(filterBranch.toLowerCase());
+
+    const modeMatch =
+      !filterMode || p.mode === filterMode;
+
+    const marks = p.assessment?.total ?? -1;
+    const marksMatch =
+      marks === -1 ||
+      (marks >= marksRange[0] && marks <= marksRange[1]);
+
+    return instituteMatch && branchMatch && modeMatch && marksMatch;
+  })
+  .sort((a, b) => {
+    if (!sortBy) return 0;
+
+    let valA, valB;
+
+    if (sortBy === "paperId") {
+      valA = a.paperId;
+      valB = b.paperId;
+    }
+
+    if (sortBy === "marks") {
+      valA = a.assessment?.total ?? -1;
+      valB = b.assessment?.total ?? -1;
+    }
+
+    if (sortOrder === "asc") {
+      return valA > valB ? 1 : -1;
+    }
+    return valA < valB ? 1 : -1;
+  })
+  .slice(0, topLimit > 0 ? topLimit : participants.length);
+
+  const exportParticipantsCSV = () => {
+  if (!filteredParticipants.length) {
+    alert("No participants to export");
+    return;
+  }
+
+  const headers = [
+    "S.No",
+    "Paper ID",
+    "Presenter Name",
+    "Paper Title",
+    "Institute",
+    "Branch",
+    "Mode",
+    "Email",
+    "Phone",
+    "Marks",
+  ];
+
+  const rows = filteredParticipants.map((p, index) => [
+    index + 1,
+    p.paperId,
+    p.presenterName,
+    p.paperTitle,
+    p.institute || "",
+    p.branch || "",
+    p.mode || "",
+    p.email || "",
+    p.phone || "",
+    typeof p.assessment?.total === "number"
+      ? p.assessment.total
+      : "Pending",
+  ]);
+
+  const csvContent =
+    [headers, ...rows]
+      .map((row) =>
+        row
+          .map((cell) =>
+            `"${String(cell).replace(/"/g, '""')}"`
+          )
+          .join(",")
+      )
+      .join("\n");
+
+  const blob = new Blob([csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `participants_track_${trackId}.csv`;
+  link.click();
+
+  URL.revokeObjectURL(url);
+};
+
+
+
+const exportParticipantsXLSX = () => {
+  if (!filteredParticipants.length) {
+    alert("No participants to export");
+    return;
+  }
+
+  const rows = filteredParticipants.map((p, index) => ({
+    "S.No": index + 1,
+    "Paper ID": p.paperId,
+    "Paper Title": p.paperTitle,
+    "Presenter Name": p.presenterName,
+    "Email": p.email,
+    "Phone": p.phone,
+    "Institute": p.institute,
+    "Branch": p.branch,
+    "Mode": p.mode,
+    "Marks": p.assessment?.total ?? "Pending",
+    "Remarks": p.assessment?.remarks ?? "",
+    "Submission Link": p.submissionLink ?? "",
+    "Co-Authors": p.coAuthors?.map(
+      (c) => `${c.name} (${c.email})`
+    ).join("; "),
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+
+  // ✅ AUTO COLUMN WIDTH (KEY REQUIREMENT)
+  const colWidths = Object.keys(rows[0]).map((key) => ({
+    wch: Math.max(
+      key.length,
+      ...rows.map((r) => String(r[key] ?? "").length)
+    ) + 2,
+  }));
+
+  worksheet["!cols"] = colWidths;
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(
+    workbook,
+    worksheet,
+    "Participants"
   );
 
-  const participants = local.participants?.[trackId] || [];
+  XLSX.writeFile(
+    workbook,
+    `CARE_${track.id}_${track.title}_Report.xlsx`
+  );
+};
+
+
+const exportParticipantsPDF = () => {
+  if (!filteredParticipants.length) {
+    alert("No participants to export");
+    return;
+  }
+
+  const doc = new jsPDF("p", "mm", "a4");
+
+  /* =========================
+     GLOBAL FONT SETUP
+  ========================= */
+  doc.setFont("helvetica", "normal");
+
+  /* =========================
+     CARE HEADER (BRANDING)
+  ========================= */
+  doc.setFillColor(240, 253, 244); // light green background
+  doc.rect(0, 0, 210, 34, "F");
+
+  // CARE letters
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(22);
+
+  let x = 14;
+  const headerY = 20;
+
+  doc.setTextColor(21, 128, 61); // green-700
+  doc.text("C", x, headerY); x += 10;
+
+  doc.setTextColor(22, 163, 74); // green-600
+  doc.text("A", x, headerY); x += 10;
+
+  doc.setTextColor(34, 197, 94); // green-500
+  doc.text("R", x, headerY); x += 10;
+
+  doc.setTextColor(74, 222, 128); // green-400
+  doc.text("E", x, headerY);
+
+  // Full form
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(75, 85, 99); // gray-600
+  doc.text(
+    "Conference Assessment and Review Engine",
+    14,
+    28
+  );
+
+  // Divider
+  doc.setDrawColor(200, 200, 200);
+  doc.line(14, 32, 196, 32);
+
+  /* =========================
+     META INFORMATION
+  ========================= */
+  let y = 40;
+
+  doc.setFontSize(10);
+  doc.setTextColor(31, 41, 55); // gray-800
+
+  doc.text(`Event: ${local.title}`, 14, y);
+  y += 6;
+
+  doc.text(`Track: ${track.id} – ${track.title}`, 14, y);
+  y += 6;
+
+  // Student Coordinator
+  doc.setFont("helvetica", "bold");
+  doc.text("Student Coordinator:", 14, y);
+  doc.setFont("helvetica", "normal");
+
+  const scText = `${studentCoordinator.name}, ${studentCoordinator.email}, ${studentCoordinator.phone}`;
+  doc.text(scText, 60, y, { maxWidth: 130 });
+  y += 8;
+
+  // Track-scoped Session Chairs (IMPORTANT FIX)
+  const trackSessionChairs = sessionChairs.filter(
+    (c) => String(c.trackId) === String(trackId)
+  );
+
+  doc.setFont("helvetica", "bold");
+  doc.text("Session Chairs:", 14, y);
+  doc.setFont("helvetica", "normal");
+
+  const chairText = trackSessionChairs
+    .map((c) => `${c.name} (${c.type})`)
+    .join(", ");
+
+  doc.text(chairText, 60, y, { maxWidth: 130 });
+  y += 12;
+
+  /* =========================
+     PARTICIPANT TABLE
+  ========================= */
+  const tableRows = filteredParticipants.map((p, index) => {
+    const marks =
+      typeof p.assessment?.total === "number"
+        ? p.assessment.total
+        : "Pending";
+
+    return [
+      index + 1,
+      p.paperId,
+      p.paperTitle,
+      p.presenterName,
+      p.phone || "",
+      p.email || "",
+      marks,
+    ];
+  });
+
+  autoTable(doc, {
+    startY: y,
+    head: [[
+      "S.No",
+      "PaperID",
+      "Paper Title",
+      "Presenter",
+      "Phone",
+      "Email",
+      "Marks",
+    ]],
+    body: tableRows,
+    theme: "grid",
+    styles: {
+      font: "helvetica",
+      fontSize: 9,
+      cellPadding: 3,
+      valign: "middle",
+    },
+    headStyles: {
+      fillColor: [22, 163, 74],
+      textColor: 255,
+      fontStyle: "bold",
+    },
+    columnStyles: {
+      0: { cellWidth: 10 },
+      1: { cellWidth: 18 },
+      2: { cellWidth: 40 },
+      3: { cellWidth: 30 },
+      4: { cellWidth: 25 },
+      5: { cellWidth: 40 },
+      6: { cellWidth: 20 },
+    },
+    margin: { left: 14, right: 14 },
+    pageBreak: "auto",
+  });
+
+  /* =========================
+     FOOTER
+  ========================= */
+  const pageCount = doc.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(9);
+    doc.setTextColor(107, 114, 128); // gray-500
+    doc.text(
+      `Generated by CARE • Page ${i} of ${pageCount}`,
+      105,
+      290,
+      { align: "center" }
+    );
+  }
+
+  /* =========================
+     SAVE FILE
+  ========================= */
+  doc.save(
+    `CARE_${track.id}_${track.title}_Final_Assessment_Report.pdf`
+  );
+};
+
+
+
 
   return (
     <div className="space-y-8">
 
-      {/* TRACK INFO */}
-      <div className="bg-white rounded-2xl p-6 border border-green-100 shadow-sm">
-  <div className="flex items-center justify-between">
-    <div>
+{/* TRACK INFO */}
+{/* TRACK INFO */}
+<div className="bg-white rounded-2xl p-6 border border-green-100 shadow-sm">
+  <div className="flex items-start justify-between gap-6">
+
+    {/* LEFT: Track details (constrained width) */}
+    <div className="flex-1 pr-4">
       <h2 className="text-2xl font-bold text-green-700">
         {track.title}
       </h2>
+
       <p className="text-sm text-gray-500 mt-1">
         Track ID: {track.id}
       </p>
+
+      <p className="text-gray-600 mt-4 text-justify leading-relaxed indent-6">
+        {track.description}
+      </p>
     </div>
 
-    <span className="px-3 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-700">
-      Active Track
-    </span>
-  </div>
+    {/* RIGHT TOP: Student Coordinator */}
+    {studentCoordinator && (
+      <div className="bg-green-50 border border-green-100 rounded-xl p-4 text-sm text-gray-700 w-64 shrink-0">
+        <div className="font-semibold text-green-700 mb-2">
+          Student Coordinator
+        </div>
 
-  <p className="text-gray-600 mt-4">
-    {track.description}
-  </p>
-</div>
-
-
-      {/* MEETING LINK */}
-      <div className="bg-white rounded-2xl p-6 border border-green-100 shadow-sm">
-  <div className="flex items-center justify-between">
-    <h3 className="font-semibold text-gray-800">
-      Online Meeting
-    </h3>
-
-    <button
-      onClick={() => openMeetingModal(track.id)}
-      className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium"
+        <ul className="space-y-1">
+          <li>
+            <span>👤</span>
+            {" "}
+            {studentCoordinator.name}
+          </li>
+         <li className="flex items-center gap-2">
+  <span>✉️</span>
+  <span className="flex-1 min-w-0">
+    <span
+      className="block truncate"
+      title={studentCoordinator.email}
     >
-      {track.meetingLink ? "Edit Link" : "Add Link"}
-    </button>
-  </div>
+      {studentCoordinator.email}
+    </span>
+  </span>
+</li>
 
-  <div className="mt-3 text-sm">
-    {track.meetingLink ? (
-      <a
-        href={track.meetingLink}
-        target="_blank"
-        rel="noreferrer"
-        className="text-green-700 hover:underline break-all"
-      >
-        {track.meetingLink}
-      </a>
-    ) : (
-      <span className="text-gray-500">
-        No meeting link set
-      </span>
+          <li>
+            <span>📞</span>
+            
+            {studentCoordinator.phone}
+          </li>
+        </ul>
+      </div>
     )}
+
   </div>
+  
 </div>
+
+<button
+  onClick={() => onToggleAssessmentLock(trackId)}
+  className={`px-4 py-2 rounded font-semibold ${
+    track.assessmentLocked
+      ? "bg-red-600 text-white"
+      : "bg-green-600 text-white"
+  }`}
+>
+  {track.assessmentLocked ? "Assessment Locked" : "Assessment Unlocked"}
+</button>
+
+
+
 
       {/* SESSION CHAIRS */}
-      <div className="grid sm:grid-cols-2 gap-4">
+      {/* SESSION CHAIRS */}
+<div className="grid sm:grid-cols-2 gap-4 mb-6">
   {chairs.map((c) => (
     <div
-      key={c.id}
-      className="rounded-xl border border-green-100 p-4 bg-green-50/40"
+      key={c._id}
+      className="rounded-xl border border-green-100 p-4 bg-white shadow-sm"
     >
       <div className="flex justify-between items-start">
         <div>
@@ -1783,11 +2400,13 @@ useEffect(() => {
           </div>
         </div>
 
-        <span className={`px-2 py-1 text-xs rounded-full ${
-          c.type === "Internal"
-            ? "bg-blue-100 text-blue-700"
-            : "bg-purple-100 text-purple-700"
-        }`}>
+        <span
+          className={`px-2 py-1 text-xs rounded-full ${
+            c.type === "Internal"
+              ? "bg-blue-100 text-blue-700"
+              : "bg-purple-100 text-purple-700"
+          }`}
+        >
           {c.type}
         </span>
       </div>
@@ -1798,48 +2417,387 @@ useEffect(() => {
       <div className="text-sm text-gray-600">
         {c.phone}
       </div>
+
+      {/* ✅ RESEND INVITATION BUTTON */}
+      <button
+        onClick={async () => {
+          if (!window.confirm("Resend invitation email to this chair?")) return;
+
+          const res = await fetch(
+            `${API_BASE}/api/admin/session-chairs/${c._id}/resend-invite`,
+            { method: "POST" }
+          );
+
+          const data = await res.json();
+
+          if (data.success) {
+            alert("Invitation email resent successfully.");
+          } else {
+            alert(data.message || "Failed to resend invitation");
+          }
+        }}
+        className="mt-3 text-sm text-green-700 hover:underline"
+      >
+        Resend Invitation
+      </button>
     </div>
   ))}
 </div>
 
 
-      {/* PARTICIPANTS */}
-    <div className="space-y-3">
-  {participants.map((p) => (
-    <div
-      key={p.participantId}
-      className="bg-white border border-green-100 rounded-xl p-4 hover:shadow-sm transition"
+
+
+{/* PARTICIPANTS SECTION */}
+<div className="bg-white rounded-2xl border border-green-100 p-5 space-y-4">
+
+  {/* Header */}
+  <div className="flex items-center justify-between">
+    <h3 className="text-lg font-semibold text-green-700">
+      Participants
+    </h3>
+    <span className="text-sm text-gray-500">
+      Total: {filteredParticipants.length}
+    </span>
+  </div>
+<div className="flex flex-wrap items-center gap-3">
+  <button
+    onClick={exportParticipantsCSV}
+    className="px-4 py-2 text-sm font-medium rounded-lg bg-green-600 text-white hover:bg-green-700 transition"
+  >
+    Export CSV
+  </button>
+
+  <button
+    onClick={exportParticipantsXLSX}
+    className="px-4 py-2 text-sm font-medium rounded-lg bg-green-600 text-white hover:bg-green-700 transition"
+  >
+    Export XLSX
+  </button>
+
+  <button
+    onClick={exportParticipantsPDF}
+    className="px-4 py-2 text-sm font-medium rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition"
+  >
+    Export PDF
+  </button>
+</div>
+
+
+  {/* Controls */}
+<div className="flex flex-col gap-4">
+
+  {/* ================= SORTING ================= */}
+  <div className="flex flex-wrap items-center gap-3">
+    <span className="text-sm font-semibold text-gray-700">
+      Sort
+    </span>
+
+    {/* Sort By */}
+    <select
+      value={sortBy}
+      onChange={(e) => setSortBy(e.target.value)}
+      className="border rounded-lg px-3 py-1.5 text-sm"
     >
-      <div className="flex justify-between">
-        <div>
-          <div className="font-semibold text-gray-800">
+      <option value="">Select field</option>
+      <option value="paperId">Paper ID</option>
+      <option value="marks">Total Marks</option>
+    </select>
+
+    {/* Sort Order */}
+    <select
+      value={sortOrder}
+      onChange={(e) => setSortOrder(e.target.value)}
+      className="border rounded-lg px-3 py-1.5 text-sm"
+    >
+      <option value="asc">Ascending</option>
+      <option value="desc">Descending</option>
+    </select>
+
+    {/* Merit Limit */}
+    <select
+      value={topLimit}
+      onChange={(e) => setTopLimit(Number(e.target.value))}
+      className="border rounded-lg px-3 py-1.5 text-sm"
+    >
+      <option value={0}>Show all</option>
+      <option value={2}>Top 2</option>
+      <option value={3}>Top 3</option>
+      <option value={5}>Top 5</option>
+    </select>
+  </div>
+
+  {/* ================= FILTERING ================= */}
+  <div className="flex flex-wrap items-center gap-3">
+    <span className="text-sm font-semibold text-gray-700">
+      Filter
+    </span>
+
+    {/* Institute */}
+    <input
+      type="text"
+      placeholder="Institute"
+      value={filterInstitute}
+      onChange={(e) => setFilterInstitute(e.target.value)}
+      className="border rounded-lg px-3 py-1.5 text-sm"
+    />
+
+    {/* Branch */}
+    <input
+      type="text"
+      placeholder="Branch"
+      value={filterBranch}
+      onChange={(e) => setFilterBranch(e.target.value)}
+      className="border rounded-lg px-3 py-1.5 text-sm"
+    />
+
+    {/* Mode */}
+    <select
+      value={filterMode}
+      onChange={(e) => setFilterMode(e.target.value)}
+      className="border rounded-lg px-3 py-1.5 text-sm"
+    >
+      <option value="">All modes</option>
+      <option value="Online">Online</option>
+      <option value="Offline">Offline</option>
+    </select>
+
+    {/* Marks Range */}
+    <input
+      type="number"
+      placeholder="Min marks"
+      className="border rounded-lg px-2 py-1.5 text-sm w-24"
+      value={marksRange[0]}
+      onChange={(e) =>
+        setMarksRange([Number(e.target.value), marksRange[1]])
+      }
+    />
+
+    <span className="text-gray-400 text-sm">–</span>
+
+    <input
+      type="number"
+      placeholder="Max marks"
+      className="border rounded-lg px-2 py-1.5 text-sm w-24"
+      value={marksRange[1]}
+      onChange={(e) =>
+        setMarksRange([marksRange[0], Number(e.target.value)])
+      }
+    />
+  </div>
+</div>
+
+
+  {/* Participants List */}
+  <div className="space-y-2">
+    {/*PARTICIPANTS LIST */}
+<div className="space-y-2">
+  {filteredParticipants.map((p, index) => (
+    <div
+      key={p._id}
+      className="bg-white border border-green-100 rounded-xl px-4 py-3 flex items-center justify-between gap-4 hover:shadow-sm transition"
+    >
+      {/* LEFT CONTENT */}
+      <div className="flex-1 min-w-0">
+        {/* Top row */}
+        <div className="flex items-center flex-wrap gap-x-3 gap-y-1">
+
+          {/* Serial */}
+          <span className="text-xs text-gray-400">
+            #{index + 1}
+          </span>
+
+          {/* Paper ID Tag */}
+          <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+            {p.paperId}
+          </span>
+
+          {/* Presenter Name */}
+          <span className="font-semibold text-gray-900">
             {p.presenterName}
-          </div>
-          <div className="text-sm text-gray-600">
-            {p.paperTitle}
-          </div>
+          </span>
         </div>
 
-        <span className={`text-xs px-2 py-1 rounded-full ${
-          p.mode === "Online"
-            ? "bg-green-100 text-green-700"
-            : "bg-gray-100 text-gray-700"
-        }`}>
-          {p.mode}
-        </span>
+        {/* Paper title */}
+        <div className="mt-1 text-sm text-gray-700 truncate">
+          {p.paperTitle}
+        </div>
+
+        {/* Institute + Branch */}
+        <div className="mt-0.5 text-xs text-gray-500 italic">
+          {p.institute} • {p.branch}
+        </div>
       </div>
 
-      <div className="text-xs text-gray-500 mt-2">
-        {p.participantId} • {p.email}
+      {/* RIGHT SIDE */}
+      <div className="flex flex-col items-end gap-2 shrink-0">
+        {/* Marks */}
+        {typeof p.assessment?.total === "number" ? (
+          <span className="font-semibold text-gray-800 flex items-center gap-1">
+              {sortBy === "marks" && sortOrder === "desc" && index === 0 && "🥇"}
+              {sortBy === "marks" && sortOrder === "desc" && index === 1 && "🥈"}
+              {sortBy === "marks" && sortOrder === "desc" && index === 2 && "🥉"}
+              {p.assessment.total}
+            </span>
+          ) : (
+            <span className="text-xs italic text-gray-500">Pending</span>
+          )}
+
+
+        {/* View details */}
+        <button
+          onClick={() => setSelectedParticipant(p)}
+          className="text-xs font-medium text-green-700 hover:underline"
+        >
+          View details
+        </button>
       </div>
     </div>
   ))}
 </div>
+{selectedParticipant && (
+  <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+    <div className="bg-white rounded-2xl w-full max-w-2xl p-6 relative">
+
+      {/* Header */}
+      <div className="flex justify-between items-start mb-4">
+        <h3 className="text-lg font-semibold text-green-700">
+          Participant Details
+        </h3>
+        <button
+          onClick={() => setSelectedParticipant(null)}
+          className="text-gray-400 hover:text-gray-600"
+        >
+          ✕
+        </button>
+      </div>
+
+      {/* Presenter */}
+      <div className="mb-4">
+        <div className="font-semibold text-gray-800 mb-1">
+          Presenter
+        </div>
+        <div className="text-sm text-gray-700 space-y-1">
+          <div>{selectedParticipant.presenterName}</div>
+          <div>{selectedParticipant.email}</div>
+          <div>{selectedParticipant.phone}</div>
+          <div>
+            {selectedParticipant.institute} • {selectedParticipant.branch}
+          </div>
+        </div>
+      </div>
+
+      {/* Paper */}
+      <div className="mb-4">
+        <div className="font-semibold text-gray-800 mb-1">
+          Paper
+        </div>
+        <div className="text-sm text-gray-700 space-y-1">
+          <div>Paper ID: {selectedParticipant.paperId}</div>
+          <div>{selectedParticipant.paperTitle}</div>
+          <div>
+            Presentation Mode: {selectedParticipant.mode}
+          </div>
+        </div>
+      </div>
+
+      {/* Submission */}
+      <div className="mb-4">
+        <div className="font-semibold text-gray-800 mb-1">
+          Submission
+        </div>
+        {selectedParticipant.submissionLink ? (
+          <a
+            href={selectedParticipant.submissionLink}
+            target="_blank"
+            rel="noreferrer"
+            className="text-sm text-green-700 hover:underline break-all"
+          >
+            Open Drive Folder
+          </a>
+        ) : (
+          <div className="text-sm text-gray-500">
+            No submission link
+          </div>
+        )}
+      </div>
+
+      {/* Co-authors */}
+      <div>
+        <div className="font-semibold text-gray-800 mb-1">
+          Co-authors
+        </div>
+        {selectedParticipant.coAuthors?.length ? (
+          <ul className="text-sm text-gray-700 space-y-1">
+            {selectedParticipant.coAuthors.map((c, i) => (
+              <li key={i}>
+                {c.name} ({c.email})
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="text-sm text-gray-500">
+            No co-authors added
+          </div>
+        )}
+      </div>
+
+      {/* ASSESSMENT DETAILS */}
+      <div className="mt-6">
+        <h4 className="text-lg font-semibold text-green-700 mb-3">
+          Assessment Breakdown
+        </h4>
+
+        {selectedParticipant.assessment?.criteria?.length === 5 ? (
+          <table className="w-full border border-gray-300 text-sm rounded overflow-hidden">
+            <thead className="bg-green-100">
+              <tr>
+                <th className="border px-3 py-2 text-left">Criteria</th>
+                <th className="border px-3 py-2 text-center">Marks</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {selectedParticipant.assessment.criteria.map((score, idx) => (
+                <tr key={idx}>
+                  <td className="border px-3 py-2">
+                    Criteria {idx + 1}
+                  </td>
+                  <td className="border px-3 py-2 text-center font-semibold">
+                    {score}
+                  </td>
+                </tr>
+              ))}
+
+              <tr className="bg-gray-100 font-bold">
+                <td className="border px-3 py-2">Total</td>
+                <td className="border px-3 py-2 text-center">
+                  {selectedParticipant.assessment.total}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        ) : (
+          <div className="text-sm text-gray-500 italic">
+            Assessment not completed yet.
+          </div>
+        )}
+      </div>
+
+
+    </div>
+  </div>
+)}
+  </div>
+
+</div>
+
+
+
+
 
 
     </div>
   );
-}
 }
 
 /* ------------------------ Session Chair Console ------------------------- */
@@ -2006,10 +2964,16 @@ function TrackCard({
 
             <button
               onClick={onStartAssessment}
-              className="px-3 py-2 bg-green-600 text-white rounded-md"
+              disabled={track.assessmentLocked}
+              className={`px-3 py-2 rounded-md ${
+                track.assessmentLocked
+                  ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                  : "bg-green-600 text-white"
+              }`}
             >
-              Start Assessment
+              {track.assessmentLocked ? "Assessment Locked" : "Start Assessment"}
             </button>
+
           </div>
         </div>
 
@@ -2084,8 +3048,13 @@ function TrackCard({
                     {/* RIGHT */}
                     <div className="flex items-center gap-2">
                       <button
+                        disabled={track.assessmentLocked}
                         onClick={() => onOpenParticipant(idx)}
-                        className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700"
+                        className={`px-4 py-2 rounded-lg text-sm ${
+                          track.assessmentLocked
+                            ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                            : "bg-green-600 text-white"
+                        }`}
                       >
                         Assess
                       </button>
@@ -2114,12 +3083,15 @@ function AssessmentModal({
   track,
   isSaved, // ← comes from parent
   onNext,
-  onInvalidateSave,
+  onPrev,
+  onScheduleToLast,
+  persistParticipants,
 }) {
   const [savedMsg, setSavedMsg] = React.useState(false);
 
   const [assessmentMode, setAssessmentMode] = React.useState("criteria");
   const [isDirty, setIsDirty] = React.useState(false);
+  const criteriaRefs = React.useRef([]);
 
   const [form, setForm] = React.useState({
     present: true,
@@ -2127,34 +3099,54 @@ function AssessmentModal({
     total: 0,
     notes: "",
   });
+  const DEFAULT_FORM = {
+  present: true,
+  criteria: [0, 0, 0, 0, 0],
+  total: 0,
+  notes: "",
+};
 
   /* ---------- LOAD PARTICIPANT ---------- */
-  React.useEffect(() => {
-    if (!participants?.length) return;
 
-    const p = participants[currentIndex];
-    if (!p) return;
+React.useEffect(() => {
+  if (!participants?.length) return;
 
-    const criteria = p.assessment?.criteria ?? [0, 0, 0, 0, 0];
+  const p = participants[currentIndex];
+  if (!p) return;
+  
+
+  // 🔒 HARD RESET FIRST (prevents bleed)
+  let nextForm = { ...DEFAULT_FORM };
+
+  let mode = "criteria";
+
+  if (p.assessment) {
+    mode = p.assessment.mode === "direct" ? "direct" : "criteria";
+
+    const criteria =
+      Array.isArray(p.assessment.criteria) &&
+      p.assessment.criteria.length === 5
+        ? p.assessment.criteria
+        : [0, 0, 0, 0, 0];
+
     const total =
-      p.assessment?.mode === "direct"
-        ? p.assessment?.total ?? 0
+      mode === "direct"
+        ? p.assessment.total ?? 0
         : criteria.reduce((a, b) => a + Number(b || 0), 0);
 
-    setForm({
+    nextForm = {
       present: p.present ?? true,
       criteria,
       total,
-      notes: p.assessment?.notes ?? "",
-    });
+      notes: p.assessment.notes ?? "",
+    };
+  }
 
-    setAssessmentMode(
-      p.assessment?.mode === "direct" ? "direct" : "criteria"
-    );
+  setAssessmentMode(mode);
+  setForm(nextForm);
+  setIsDirty(false);
+}, [participants, currentIndex]);
 
-    setIsDirty(false);
-
-  }, [participants, currentIndex]);
 
   if (!open || !participants?.length) return null;
 
@@ -2165,14 +3157,34 @@ function AssessmentModal({
   const setCriteria = (i, value) => {
   if (assessmentMode !== "criteria") return;
 
-  setIsDirty(true); // ✅ local only
+  setIsDirty(true);
 
   const arr = [...form.criteria];
-  arr[i] = Math.max(0, Math.min(10, Number(value) || 0));
-  const total = arr.reduce((a, b) => a + b, 0);
 
-  setForm((f) => ({ ...f, criteria: arr, total }));
+  // allow empty while typing
+  arr[i] = value === "" ? "" : value;
+
+  setForm((f) => ({ ...f, criteria: arr }));
 };
+
+if (track?.assessmentLocked) {
+  return (
+    <div className="fixed inset-0 flex items-center justify-center bg-black/40">
+      <div className="bg-white p-6 rounded-xl">
+        <h3 className="text-lg font-semibold text-red-600">
+          Assessment Locked
+        </h3>
+        <p className="text-sm text-gray-600 mt-2">
+          The admin has locked this assessment.
+        </p>
+        <button onClick={onClose} className="mt-4 px-4 py-2 border rounded">
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
 
 
   /* ---------- DIRECT TOTAL ---------- */
@@ -2189,26 +3201,113 @@ function AssessmentModal({
 };
 
 
-  /* ---------- SAVE ---------- */
-  const handleSaveMarks = () => {
-    onSaveAndNext(currentIndex, {
-      present: form.present,
-      assessment: {
-        criteria: form.criteria,
-        total: form.total,
-        notes: form.notes,
-        mode: assessmentMode,
-      },
-    });
-    setIsDirty(false); 
-    setSavedMsg(true);
-    setTimeout(() => setSavedMsg(false), 1200);
+const handleSaveMarks = async () => {
+  if (track.assessmentLocked) {
+    alert("Assessment is locked by admin.");
+    return;
+  }
+
+  const assessmentPayload = {
+    criteria: assessmentMode === "criteria" ? form.criteria : [],
+    total: Number(form.total),
+    notes: form.notes || "",
+    mode: assessmentMode,
   };
+
+  await onSaveAndNext(currentIndex, {
+    present: form.present,
+    assessment: assessmentPayload,
+  });
+
+  setSavedMsg(true);
+  setTimeout(() => setSavedMsg(false), 2000);
+};
+
+
+
+
+  const handleMarkAbsent = () => {
+    if (track.assessmentLocked) {
+      alert("Assessment is locked by admin.");
+      return;
+    }
+
+  if (
+    !window.confirm(
+      "Are you sure you want to mark this participant as ABSENT? This action will clear all marks."
+    )
+  ) {
+    return;
+  }
+
+  onSaveAndNext(currentIndex, {
+    present: false,
+    assessment: {
+      criteria: [],
+      total: 0,
+      notes: "Marked absent",
+      mode: "direct",
+    },
+  });
+
+  setIsDirty(false);
+  setSavedMsg(true);
+  setTimeout(() => setSavedMsg(false), 3000);
+};
+
+
+
+const handleScheduleToLast = () => {
+  if (
+    !window.confirm(
+      "Schedule this participant to the end of the assessment list?"
+    )
+  ) {
+    return;
+  }
+
+  onScheduleToLast(currentIndex);
+};
+
+const guardedPrev = () => {
+  onPrev();
+};
+
+const guardedNext = () => {
+  onNext();
+};
+
+const normalizeCriteriaValue = (raw, max = 10) => {
+  if (raw === "" || raw === null || raw === undefined) return 0;
+
+  const str = String(raw);
+
+  // If value has no decimal, is > max, and was likely typed before 0
+  if (!str.includes(".") && Number(str) > max) {
+    const firstDigit = Number(str[0]);
+    if (!isNaN(firstDigit)) {
+      return Math.min(max, firstDigit);
+    }
+  }
+
+  const num = Number(str);
+  if (isNaN(num)) return 0;
+
+  return Math.max(0, Math.min(max, num));
+};
+
+
   const activeInput =
   "border border-gray-300 rounded text-center py-2 bg-white focus:ring-2 focus:ring-green-300";
 
   const disabledInput =
     "border border-gray-200 rounded text-center py-2 bg-gray-100 text-gray-400 cursor-not-allowed";
+
+    console.log("AssessmentModal props:", {
+  onPrev,
+  onNext,
+});
+
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-green-100/60 backdrop-blur-sm px-4">
@@ -2328,25 +3427,60 @@ function AssessmentModal({
             : "Criteria disabled in direct marking"}
         </div>
 
-        <div className="grid grid-cols-5 gap-3 mb-4">
-          {form.criteria.map((val, i) => (
-            <input
-            key={i}
-            type="number"
-            min={0}
-            max={10}
-            value={val}
-            disabled={assessmentMode !== "criteria"}
-            onChange={(e) => setCriteria(i, e.target.value)}
-            className={
-              assessmentMode === "criteria"
-                ? activeInput
-                : disabledInput
-            }
-          />
+        {assessmentMode === "criteria" && (
+          <div className="grid grid-cols-5 gap-3 mb-4">
+            {form.criteria.map((val, i) => (
+              <input
+                ref={(el) => (criteriaRefs.current[i] = el)}
+                type="number"
+                value={form.criteria[i]}
+                onChange={(e) => setCriteria(i, e.target.value)}
+                onBlur={() => {
+                  const arr = [...form.criteria];
 
-          ))}
-        </div>
+                  arr[i] = normalizeCriteriaValue(arr[i], 10);
+
+                  const total = arr.reduce(
+                    (a, b) => a + Number(b || 0),
+                    0
+                  );
+
+                  setForm((f) => ({
+                    ...f,
+                    criteria: arr,
+                    total,
+                  }));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+
+                    const arr = [...form.criteria];
+                    arr[i] = normalizeCriteriaValue(arr[i], 10);
+
+                    const total = arr.reduce(
+                      (a, b) => a + Number(b || 0),
+                      0
+                    );
+
+                    setForm((f) => ({
+                      ...f,
+                      criteria: arr,
+                      total,
+                    }));
+
+                    if (criteriaRefs.current[i + 1]) {
+                      criteriaRefs.current[i + 1].focus();
+                    }
+                  }
+                }}
+                onFocus={(e) => e.target.select()}
+                className={activeInput}
+              />
+            ))}
+          </div>
+        )}
+
 
         {/* TOTAL */}
         <div className="text-xs text-gray-500 mb-1">
@@ -2381,6 +3515,32 @@ function AssessmentModal({
           className="w-full border rounded p-2 mb-4"
         />
 
+        {/* NAVIGATION BAR */}
+<div className="flex justify-center items-center gap-6 mb-4">
+  <button
+    onClick={guardedPrev}
+    disabled={currentIndex === 0}
+    className="px-4 py-2 rounded border text-gray-700 
+               disabled:text-gray-300 disabled:border-gray-200"
+  >
+    ◀ Previous
+  </button>
+
+  <div className="text-sm text-gray-500 font-medium">
+    {currentIndex + 1} of {participants.length}
+  </div>
+
+  <button
+    onClick={guardedNext}
+    disabled={currentIndex === participants.length - 1}
+    className="px-4 py-2 rounded border text-gray-700 
+               disabled:text-gray-300 disabled:border-gray-200"
+  >
+    Next ▶
+  </button>
+</div>
+
+
         {/* FOOTER */}
         <div className="flex justify-between items-center">
           <div className="min-h-[24px]">
@@ -2392,6 +3552,20 @@ function AssessmentModal({
           </div>
 
           <div className="flex gap-3">
+            <button
+              onClick={handleMarkAbsent}
+              className="border border-red-600 text-red-600 px-4 py-2 rounded hover:bg-red-50 font-semibold"
+            >
+              Mark Absent
+            </button>
+
+            <button
+              onClick={handleScheduleToLast}
+              className="border border-orange-500 text-orange-600 px-4 py-2 rounded hover:bg-orange-50">
+              Schedule to Last
+            </button>
+
+
             <button onClick={onClose} className="border px-4 py-2 rounded">
               Exit
             </button>
@@ -2403,28 +3577,10 @@ function AssessmentModal({
               Save Marks
             </button>
 
-            {!isLast ? (
-              <button
-              onClick={() => {
-                // if never saved OR modified after save
-                if (!isSaved || isDirty) {
-                  alert("Please save the marks before proceeding.");
-                  return;
-                }
-                onNext();
-              }}
-              className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-            >
-              Next
-            </button>
-            ) : (
+            {isLast && (
               <button
               onClick={() => {
                 // 🔒 Block if never saved OR modified after save
-                if (!isSaved || isDirty) {
-                  alert("Please save the marks before ending the assessment.");
-                  return;
-                }
 
                 // ✅ Final confirmation
                 if (
@@ -2557,7 +3713,6 @@ function SessionChairConsole() {
   const [assessmentIndex, setAssessmentIndex] = useState(0);
   const [error, setError] = useState(null);
   const [showSummary, setShowSummary] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
   const normalizeParticipants = (list) =>
   list.map((p) => ({
     _id: p._id,
@@ -2635,6 +3790,16 @@ function SessionChairConsole() {
     
   }, []);
 
+  useEffect(() => {
+    if (!chair?.eventId || !chair?.trackId) return;
+
+    refreshTrackLock();
+    const i = setInterval(refreshTrackLock, 10000);
+
+    return () => clearInterval(i);
+  }, [chair]);
+
+
   /* ---------------- LOGOUT (FIXED) ---------------- */
   const handleLogout = () => {
     sessionStorage.clear();
@@ -2642,28 +3807,35 @@ function SessionChairConsole() {
   };
 
   /* ---------------- ASSESSMENT HELPERS (UNCHANGED) ---------------- */
- const openAssessmentFromIndex = (i) => {
-  if (isSubmitted) {
-    alert("Assessment already submitted. Editing is locked.");
+const openAssessmentFromIndex = async (i) => {
+  const locked = await refreshTrackLock();
+
+  if (locked) {
+    alert("Assessment is locked by admin.");
     return;
   }
+
   setAssessmentIndex(i);
   setAssessmentOpen(true);
 };
 
 
-  const startAssessment = () => {
-  if (!participants || participants.length === 0) {
-    alert("No participants to assess.");
+
+
+  const startAssessment = async () => {
+  const locked = await refreshTrackLock();
+
+  if (locked) {
+    alert("Assessment is locked by admin.");
     return;
   }
-  if (isSubmitted) {
-    alert("Assessment already submitted.");
-    return;
-  }
+
   setAssessmentIndex(0);
   setAssessmentOpen(true);
 };
+
+
+
 
 
   const reorderParticipant = (from, to) => {
@@ -2674,55 +3846,157 @@ function SessionChairConsole() {
     setParticipants(arr);
   };
 
-  const persistParticipants = async (idx, arr) => {
-  const p = arr[idx];
-  if (!p?._id) return;
-
+const refreshTrackLock = async () => {
   try {
-    await fetch(
-      `http://localhost:5000/api/session/participants/${p._id}/assessment`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          assessment: p.assessment,
-        }),
-      }
+    const res = await fetch(
+      `${API_BASE}/api/session/track-status?eventId=${chair.eventId}&trackId=${chair.trackId}`
     );
+
+    if (!res.ok) {
+      console.error("Track lock fetch failed");
+      return false; // ✅ NEVER assume locked
+    }
+
+    const data = await res.json();
+
+    if (data.success) {
+      setTrack((prev) => ({
+        ...prev,
+        assessmentLocked: data.assessmentLocked,
+      }));
+      return data.assessmentLocked;
+    }
+
+    return false;
   } catch (err) {
-    console.error("Error saving assessment:", err);
+    console.error("Track lock fetch error:", err);
+    return false;
   }
 };
 
 
-const saveAssessmentAndProceed = async (idx, assessmentObj) => {
-  const arr = [...participants];
 
-  arr[idx] = {
-    ...arr[idx],
-    present: assessmentObj.present,
-    assessment: {
-      ...assessmentObj.assessment,
-      _saved: true, // ✅ ADD THIS LINE
-    },
-  };
+const persistParticipants = async ({ participantId, present, assessment }) => {
+  const res = await fetch(
+    `${API_BASE}/api/session/participants/${participantId}/assessment`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ present, assessment }),
+    }
+  );
 
-  setParticipants(arr);
-  await persistParticipants(arr);
+  if (res.status === 403) {
+    return { locked: true };
+  }
+
+  const data = await res.json();
+
+  if (!res.ok || !data.success) {
+    console.error("Assessment save failed:", data);
+    return { success: false };
+  }
+
+  return { success: true, participant: data.participant };
 };
 
-const handleFinalSubmit = () => {
+
+
+const saveAssessmentAndProceed = async (idx, assessmentObj) => {
+  if (track.assessmentLocked) {
+    alert("Assessment is locked by admin.");
+    return;
+  }
+
+  const result = await persistParticipants({
+    participantId: participants[idx]._id,
+    present: assessmentObj.present,
+    assessment: assessmentObj.assessment,
+  });
+
+  if (result?.locked) {
+    alert("Assessment is locked by admin.");
+    return;
+  }
+
+  if (result?.success) {
+    setParticipants((prev) =>
+      prev.map((p, i) =>
+        i === idx
+          ? {
+              ...p,
+              present: assessmentObj.present,
+              assessment: {
+                ...assessmentObj.assessment,
+                _saved: true,
+              },
+            }
+          : p
+      )
+    );
+  }
+};
+
+
+const handleFinalSubmit = async () => {
   if (
     !window.confirm(
-      "Final submission will lock all marks and cannot be undone. Continue?"
+      "Final submission will lock assessment permanently. Continue?"
     )
   ) {
     return;
   }
 
-  setIsSubmitted(true);
-  alert("Marks have been final submitted to admin.");
+  const res = await fetch(
+    `${API_BASE}/api/admin/tracks/${chair.eventId}/${chair.trackId}/lock`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ locked: true }),
+    }
+  );
+
+  const data = await res.json();
+
+  if (data.success) {
+  alert("Assessment submitted and locked.");
+
+  // 🔒 HARD LOCK LOCALLY (instant UI update)
+  setTrack((prev) => ({
+    ...prev,
+    assessmentLocked: true,
+  }));
+
+  await refreshTrackLock(); // backend confirmation
+}else {
+    alert("Failed to lock assessment");
+  }
 };
+
+
+const handlePrev = () => {
+  setAssessmentIndex((i) => Math.max(0, i - 1));
+};
+
+const handleNext = () => {
+  setAssessmentIndex((i) =>
+    Math.min(participants.length - 1, i + 1)
+  );
+};
+
+ const handleScheduleToLast = (idx) => {
+          setParticipants((prev) => {
+            const arr = [...prev];
+            const [moved] = arr.splice(idx, 1);
+            arr.push(moved);
+            return arr;
+          });
+
+          // keep index in bounds
+          setCurrentIndex((prev) =>
+            prev >= participants.length - 1 ? participants.length - 2 : prev
+          );
+        };
 
 
 
@@ -2789,6 +4063,7 @@ const handleFinalSubmit = () => {
         currentIndex={assessmentIndex}
         onSaveAndNext={saveAssessmentAndProceed}
         track={track}
+        persistParticipants={persistParticipants}
         onNext={() => {
           if (assessmentIndex < participants.length - 1) {
             setAssessmentIndex((i) => i + 1);
@@ -2796,22 +4071,8 @@ const handleFinalSubmit = () => {
             setAssessmentOpen(false);
           }
         }}
-        isSaved={participants?.[assessmentIndex]?.assessment?._saved === true}
-        onInvalidateSave={() => {
-          setParticipants((prev) => {
-            const arr = [...prev];
-            if (arr[assessmentIndex]?.assessment?._saved) {
-              arr[assessmentIndex] = {
-                ...arr[assessmentIndex],
-                assessment: {
-                  ...arr[assessmentIndex].assessment,
-                  _saved: false, // 🔥 invalidate save
-                },
-              };
-            }
-            return arr;
-          });
-        }}
+        onPrev={handlePrev}
+        onScheduleToLast={handleScheduleToLast}
       />
 
 
@@ -2823,17 +4084,19 @@ const handleFinalSubmit = () => {
     View Summary
   </button>
 
-  <button
-    onClick={handleFinalSubmit}
-    disabled={isSubmitted}
-    className={`px-4 py-2 rounded font-semibold ${
-      isSubmitted
-        ? "bg-gray-400 cursor-not-allowed"
-        : "bg-red-600 hover:bg-red-700 text-white"
-    }`}
-  >
-    {isSubmitted ? "Submitted" : "Final Submit"}
-  </button>
+<button
+  onClick={handleFinalSubmit}
+  disabled={track.assessmentLocked}
+  className={`px-4 py-2 rounded font-semibold ${
+    track.assessmentLocked
+      ? "bg-gray-400 cursor-not-allowed"
+      : "bg-red-600 hover:bg-red-700 text-white"
+  }`}
+>
+  {track.assessmentLocked ? "Assessment Locked" : "Final Submit"}
+</button>
+
+
 </div>
 
     {showSummary && (
@@ -2891,27 +4154,33 @@ function AppRoutes({ events, setEvents, refreshEvents }) {
   }
 }, [location]);
 
+const handleLogout = () => {
+  sessionStorage.clear();
+  navigate("/login", { replace: true });
+};
 
-  const handleLogout = () => {
-    localStorage.removeItem("care_user_role");
-    localStorage.removeItem("care_user_email");
-    // navigate to login
-    navigate("/login");
-  };
 
-  function ProtectedRoute({ children, allowedRoles }) {
+function ProtectedRoutes({ allowedRoles }) {
   const role = sessionStorage.getItem("care_role");
+  const email = sessionStorage.getItem("care_email");
 
-  if (!role) {
+  // Not logged in
+  if (!role || !email) {
+    sessionStorage.clear();
     return <Navigate to="/login" replace />;
   }
 
+  // Role not allowed
   if (allowedRoles && !allowedRoles.includes(role)) {
+    sessionStorage.clear();
     return <Navigate to="/login" replace />;
   }
 
-  return children;
+  return <Outlet />;
 }
+
+
+
 
 
   return (
@@ -2919,83 +4188,41 @@ function AppRoutes({ events, setEvents, refreshEvents }) {
       {!hideHeader && <Header user={user} onLogout={handleLogout} />}
 
       <Routes>
-  {/* ENTRY POINT */}
+  {/* ENTRY */}
   <Route path="/" element={<Navigate to="/login" replace />} />
-
-  {/* LOGIN */}
   <Route path="/login" element={<Login />} />
 
-  {/* ADMIN ROUTES */}
-  <Route
-    path="/dashboard"
-    element={
-      <ProtectedRoute allowedRoles={["admin"]}>
-        <Dashboard events={events} refreshEvents={refreshEvents} />
-      </ProtectedRoute>
-    }
-  />
+  {/* ADMIN */}
+  <Route element={<ProtectedRoutes allowedRoles={["admin"]} />}>
+    <Route path="/dashboard" element={<Dashboard events={events} refreshEvents={refreshEvents} />} />
+    <Route path="/create" element={<CreateEvent onEventSaved={(ev) => setEvents((prev) => [ev, ...prev])} events={events} setEvents={setEvents} />} />
+    <Route path="/event/:id" element={<EventDetails events={events} setEvents={setEvents} />} />
+    <Route path="/edit/:id" element={<EditEventWrapper events={events} setEvents={setEvents} />} />
+  </Route>
 
-  <Route
-    path="/create"
-    element={
-      <ProtectedRoute allowedRoles={["admin"]}>
-        <CreateEvent
-          onEventSaved={(ev) => setEvents((prev) => [ev, ...prev])}
-          events={events}
-          setEvents={setEvents}
+  {/* SESSION CHAIR */}
+  <Route element={<ProtectedRoutes allowedRoles={["sessionChair"]} />}>
+    <Route path="/session" element={<SessionChairConsole />} />
+  </Route>
+
+  {/* STUDENT */}
+  <Route element={<ProtectedRoutes allowedRoles={["studentCoordinator"]} />}>
+    <Route
+      path="/student"
+      element={
+        <iframe
+          src="/student.html"
+          className="w-full h-[calc(100vh-0px)] border-none"
+          title="Student Coordinator Dashboard"
         />
-      </ProtectedRoute>
-    }
-  />
-
-  <Route
-    path="/event/:id"
-    element={
-      <ProtectedRoute allowedRoles={["admin"]}>
-        <EventDetails events={events} setEvents={setEvents} />
-      </ProtectedRoute>
-    }
-  />
-
-  <Route
-  path="/edit/:id"
-  element={
-    <ProtectedRoute allowedRoles={["admin"]}>
-      <EditEventWrapper events={events} setEvents={setEvents} />
-    </ProtectedRoute>
-  }
-/>
-
-
-  {/* SESSION CHAIR ROUTE */}
-  <Route
-    path="/session"
-    element={
-      <ProtectedRoute allowedRoles={["sessionChair"]}>
-        <SessionChairConsole />
-      </ProtectedRoute>
-    }
-  />
-
-  {/* STUDENT COORDINATOR ROUTE */}
-<Route
-  path="/student"
-  element={
-    <ProtectedRoute allowedRoles={["studentCoordinator"]}>
-      {/* If your dashboard is pure HTML */}
-      <iframe
-        src="/student.html"
-        className="w-full h-[calc(100vh-0px)] border-none"
-        title="Student Coordinator Dashboard"
-      />
-    </ProtectedRoute>
-  }
-/>
-
+      }
+    />
+  </Route>
 
   {/* FALLBACK */}
   <Route path="*" element={<Navigate to="/login" replace />} />
 </Routes>
+
 
     </div>
   );

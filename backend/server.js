@@ -5,12 +5,22 @@ import cors from "cors";
 import nodemailer from "nodemailer";
 import dotenv from "dotenv";
 import crypto from "crypto";
-
 dotenv.config();
 
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: "25mb" }));
+app.use(express.urlencoded({ extended: true }));
+const mailTransporter = nodemailer.createTransport({
+  host: "smtp.gmail.com",
+  port: 465,
+  secure: true,
+  auth: {
+    user: process.env.MAIL_USER,
+    pass: process.env.MAIL_PASS,
+  },
+});
+
 
 /* --------------------------- MongoDB Atlas Connection --------------------------- */
 mongoose
@@ -78,19 +88,24 @@ SessionChairSchema.index(
 
 const TrackSchema = new mongoose.Schema(
   {
-    id: String,        // display ID (002)
+    id: String,
     title: String,
     description: String,
+    assessmentLocked: {
+      type: Boolean,
+      default: true, // 🔒 locked by default
+    },
   },
-  { _id: true }        // 🔥 FORCE MongoDB _id
+  { _id: true }
 );
+
 
 const EventSchema = new mongoose.Schema(
   {
     title: String,
     description: String,
     date: String,
-    tracks: Array,
+    tracks: [TrackSchema],
     sessionChairs: Array,
     participants: Object,
     studentCoordinators: Array,
@@ -144,11 +159,24 @@ const ParticipantSchema = new mongoose.Schema(
       default: "DRAFT",
       index: true,
     },
-
     assessment: {
-      total: Number,
-      remarks: String,
+      criteria: {
+        type: [Number],
+        default: [],
+      },
+      total: {
+        type: Number,
+        index: true,
+      },
+      notes: String,
+      mode: {
+        type: String,
+        enum: ["criteria", "direct"],
+      },
+      evaluatedBy: String,
+      evaluatedAt: Date,
     },
+
   },
   { timestamps: true }
 );
@@ -177,44 +205,69 @@ const generateOTP = () =>
 
 /* 1️⃣ Admin: Create Event */
 app.post("/api/admin/events", async (req, res) => {
+  console.log("🔥 ADMIN EVENT CREATE API HIT 🔥");
   try {
     const eventData = req.body;
 
     const event = await Event.create(eventData);
 
-    for (const chair of eventData.sessionChairs || []) {
-      const exists = await SessionChair.findOne({
-        email: chair.email,
-        eventId: event._id.toString(),
-      });
+    console.log("🚀 CREATE EVENT CALLED");
 
-      if (exists) continue;
-      if (!chair.password) {
-  console.warn(
-    "⚠️ Session chair missing password, skipping:",
-    chair.email
-  );
-  continue;
+for (const chair of eventData.sessionChairs || []) {
+  console.log("➡️ SESSION CHAIR LOOP HIT:", chair);
+
+  const email = chair.email?.trim().toLowerCase();
+  console.log("📧 Normalized email:", email);
+
+  if (!email) {
+    console.log("⛔ Skipping: email missing");
+    continue;
+  }
+
+  const exists = await SessionChair.findOne({
+    email,
+    eventId: event._id.toString(),
+  });
+
+  console.log("🔍 Exists in DB?", !!exists);
+
+  if (exists) {
+    console.log("⛔ Skipping: already exists");
+    continue;
+  }
+
+  const tempPassword =
+    chair.password || Math.random().toString(36).slice(-8);
+
+  console.log("🔐 Temp password generated:", tempPassword);
+
+  await SessionChair.create({
+    name: chair.name,
+    email,
+    phone: chair.phone,
+    type: chair.type,
+    passwordHash: hashPassword(tempPassword),
+    trackId: chair.trackId,
+    eventId: event._id.toString(),
+  });
+
+  console.log("✅ Session chair saved in DB");
+
+  try {
+    console.log("📨 Attempting to send mail...");
+    await chairMailTransporter.sendMail({
+      from: `"CARE System" <${process.env.MAIL_USER}>`,
+      to: email,
+      subject: "CARE – Session Chair Invitation",
+      html: `<p>Password: ${tempPassword}</p>`,
+    });
+    console.log("✅ MAIL SENT SUCCESSFULLY");
+  } catch (err) {
+    console.error("❌ MAIL SEND FAILED:", err);
+  }
 }
 
-await SessionChair.create({
-  name: chair.name,
-  email: chair.email.trim().toLowerCase(),
-  phone: chair.phone,
-  type: chair.type,
-  passwordHash: hashPassword(chair.password),
-  trackId: chair.trackId,
-  eventId: event._id.toString(),
-});
 
-
-    }
-
-
-  StudentCoordinatorSchema.index(
-    { email: 1, eventId: 1 },
-    { unique: true }
-  );
 
 
   for (const sc of eventData.studentCoordinators || []) {
@@ -223,26 +276,19 @@ await SessionChair.create({
     eventId: event._id.toString(),
   });
 
-  if (!exists) {
-    if (!sc.password) {
-  console.warn(
-    "⚠️ Student coordinator missing password, skipping:",
-    sc.email
-  );
-  continue; // 🔥 skip only this user, not whole event
-}
+  if (exists) continue;
+  if (!sc.password) continue;
 
-await StudentCoordinator.create({
-  name: sc.name,
-  email: sc.email.trim().toLowerCase(),
-  phone: sc.phone,
-  passwordHash: hashPassword(sc.password),
-  trackId: sc.trackId,
-  eventId: event._id.toString(),
-});
+  await StudentCoordinator.create({
+    name: sc.name,
+    email: sc.email.trim().toLowerCase(),
+    phone: sc.phone,
+    passwordHash: hashPassword(sc.password),
+    trackId: sc.trackId,
+    eventId: event._id.toString(),
+  });
 
-  }
-
+  // ✅ MOVE MAIL SENDING HERE
   const transporter = nodemailer.createTransport({
     service: "gmail",
     auth: {
@@ -279,59 +325,63 @@ await StudentCoordinator.create({
 /* 2️⃣ Login (Admin + Session Chair) */
 app.post("/api/login", async (req, res) => {
   try {
-    const email = req.body.email.toLowerCase();
-const password = req.body.password;
+    const { email, password } = req.body;
 
-
-    /* ---------------- ADMIN ---------------- */
-    if (
-      email === process.env.ADMIN_EMAIL &&
-      password === process.env.ADMIN_PASS
-    ) {
-      return res.json({ success: true, role: "admin" });
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and password are required",
+      });
     }
 
-    const hashed = hashPassword(password || "");
+    const normalizedEmail = email.trim().toLowerCase();
 
-    /* ---------------- STUDENT COORDINATOR ---------------- */
-    const student = await StudentCoordinator.findOne({ email }).lean();
+    // ADMIN
+    if (
+      normalizedEmail === process.env.ADMIN_EMAIL?.toLowerCase() &&
+      password === process.env.ADMIN_PASS
+    ) {
+      return res.json({
+        success: true,
+        role: "admin",
+        email: normalizedEmail,
+      });
+    }
+
+    const hashed = hashPassword(password);
+
+    const student = await StudentCoordinator.findOne({ email: normalizedEmail });
     if (student && student.passwordHash === hashed) {
       return res.json({
         success: true,
         role: "studentCoordinator",
-        student: {
-          email: student.email,
-          eventId: student.eventId,
-          trackId: student.trackId,
-        },
+        email: normalizedEmail,
       });
     }
 
-    /* ---------------- SESSION CHAIR ---------------- */
-    const chair = await SessionChair.findOne({ email }).lean();
+    const chair = await SessionChair.findOne({ email: normalizedEmail });
     if (chair && chair.passwordHash === hashed) {
       return res.json({
         success: true,
         role: "sessionChair",
-        chair: {
-          email: chair.email,
-          type: chair.type,
-          trackId: chair.trackId,
-          eventId: chair.eventId,
-        },
+        email: normalizedEmail,
       });
     }
 
-    /* ---------------- INVALID ---------------- */
     return res.status(401).json({
       success: false,
       message: "Invalid email or password",
     });
+
   } catch (err) {
     console.error("LOGIN ERROR:", err);
-    return res.status(500).json({ success: false });
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
   }
 });
+
 
 app.post("/api/auth/send-otp", async (req, res) => {
   const email = req.body.email.toLowerCase();
@@ -355,15 +405,12 @@ app.post("/api/auth/send-otp", async (req, res) => {
   });
 }
 
-
-
- 
-
   const otp = generateOTP();
   const expiresAt = Date.now() + 5 * 60 * 1000; // 5 minutes
+console.log("MAIL_USER =", process.env.MAIL_USER);
 
   otpStore.set(email, { otp, expiresAt });
-
+  try {
   const transporter = nodemailer.createTransport({
     service: "gmail",
     auth: {
@@ -381,14 +428,44 @@ app.post("/api/auth/send-otp", async (req, res) => {
       <p>Your <b>CARE login OTP</b> is:</p>
       <h2 style="letter-spacing:4px">${otp}</h2>
       <p>This OTP is valid for <b>5 minutes</b>.</p>
-      <p>If you did not request this, please ignore this email.</p>
-      <br/>
-      <p>— CARE Support Team</p>
     `,
   });
 
   res.json({ success: true, message: "OTP sent to email" });
+} catch (mailErr) {
+  console.error("❌ OTP MAIL ERROR:", mailErr.message);
+  res.status(500).json({
+    success: false,
+    message: "Failed to send OTP email",
+  });
+}
+  });
+
+  app.get("/api/test-mail", async (_req, res) => {
+  try {
+    const transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: {
+        user: process.env.MAIL_USER,
+        pass: process.env.MAIL_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      to: process.env.MAIL_USER,
+      from: process.env.MAIL_USER,
+      subject: "CARE Mail Test",
+      text: "Mail system working",
+    });
+
+    res.json({ success: true });
+  } catch (e) {
+    res.status(500).json({ success: false, error: e.message });
+  }
 });
+
 app.post("/api/auth/verify-otp", async (req, res) => {
   const { email, otp } = req.body;
 
@@ -437,58 +514,12 @@ app.post("/api/auth/verify-otp", async (req, res) => {
   });
 });
 
- app.post("/api/session/submit", async (req, res) => {
-  const { eventId, trackId, chairEmail } = req.body;
-
-  if (!eventId || !trackId || !chairEmail) {
-    return res.status(400).json({
-      success: false,
-      message: "Missing eventId, trackId or chairEmail",
-    });
-  }
-
-  try {
-    const event = await Event.findById(eventId);
-    if (!event) {
-      return res.status(404).json({
-        success: false,
-        message: "Event not found",
-      });
-    }
-
-    // ✅ CORRECT: tracks is an ARRAY, use _id
-    const track = event.tracks.find(
-      (t) => String(t._id) === String(trackId)
-    );
-
-    if (!track) {
-      return res.status(404).json({
-        success: false,
-        message: "Track not found",
-      });
-    }
-
-    // 🔒 LOCK SUBMISSION
-    track.submitted = true;
-    track.submittedAt = new Date();
-    track.submittedBy = chairEmail;
-
-    await event.save();
-
-    return res.json({ success: true });
-  } catch (err) {
-    console.error("FINAL SUBMIT ERROR:", err);
-    return res.status(500).json({
-      success: false,
-      message: "Server error",
-    });
-  }
-});
-
 
 /* 3️⃣ Admin: Update Event (SAFE MERGE – NO DATA LOSS) */
 app.put("/api/admin/events/:id", async (req, res) => {
+  const eventId = req.params.id;
   try {
+    const eventData = req.body;
     const incoming = req.body;
     const eventId = req.params.id;
 
@@ -501,6 +532,62 @@ app.put("/api/admin/events/:id", async (req, res) => {
     }
 
     /* ===================== SESSION CHAIR SYNC ===================== */
+
+    console.log("🔥 ADMIN EVENT UPDATE API HIT 🔥");
+
+for (const chair of eventData.sessionChairs || []) {
+  const email = chair.email?.trim().toLowerCase();
+  if (!email) continue;
+
+  const exists = await SessionChair.findOne({
+    email,
+    eventId: req.params.id,
+  });
+
+  if (exists) continue;
+
+  const tempPassword =
+    chair.password || Math.random().toString(36).slice(-8);
+
+  await SessionChair.create({
+    name: chair.name,
+    email,
+    phone: chair.phone,
+    type: chair.type,
+    passwordHash: hashPassword(tempPassword),
+    trackId: chair.trackId,
+    eventId: req.params.id,
+  });
+
+  try {
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: process.env.MAIL_USER,
+        pass: process.env.MAIL_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from: `"CARE System" <${process.env.MAIL_USER}>`,
+      to: email,
+      subject: "CARE – Session Chair Invitation",
+      html: `
+        <p>Hello <b>${chair.name}</b>,</p>
+        <p>You have been assigned as a <b>${chair.type}</b> Session Chair.</p>
+        <p><b>Track:</b> ${chair.trackId}</p>
+        <p><b>Login Email:</b> ${email}</p>
+        <p><b>Temporary Password:</b> ${tempPassword}</p>
+        <p>Please login to CARE.</p>
+      `,
+    });
+
+    console.log("✅ Session chair invitation sent to:", email);
+  } catch (err) {
+    console.error("❌ Session chair mail failed:", err.message);
+  }
+}
+
 
     const incomingChairs = incoming.sessionChairs || [];
 
@@ -610,11 +697,44 @@ app.put("/api/admin/events/:id", async (req, res) => {
 
     /* ===================== EVENT UPDATE ===================== */
 
-    const updatedEvent = await Event.findByIdAndUpdate(
-      eventId,
-      { $set: incoming },
-      { new: true }
-    );
+  const updatePayload = {};
+
+// update basic fields ONLY if present
+if (typeof incoming.title === "string")
+  updatePayload.title = incoming.title;
+
+if (typeof incoming.description === "string")
+  updatePayload.description = incoming.description;
+
+if (typeof incoming.date === "string")
+  updatePayload.date = incoming.date;
+
+// update tracks ONLY if present
+if (Array.isArray(incoming.tracks)) {
+  updatePayload.tracks = incoming.tracks.map((t) => ({
+    ...t,
+    assessmentLocked:
+      typeof t.assessmentLocked === "boolean"
+        ? t.assessmentLocked
+        : true,
+  }));
+}
+
+
+
+const updatedEvent = await Event.findByIdAndUpdate(
+  eventId,
+  { $set: updatePayload },
+  { new: true }
+);
+console.log("🧪 UPDATE TARGET", eventId);
+
+
+
+if (!updatedEvent) {
+  console.error("❌ UPDATE FAILED — NO DOCUMENT MATCHED", eventId);
+}
+
 
     res.json({
       success: true,
@@ -711,32 +831,129 @@ app.put("/api/session/participants/:id/assessment", async (req, res) => {
   try {
     const { assessment } = req.body;
 
-    const updated = await Participant.findByIdAndUpdate(
-      req.params.id,
-      { assessment },               // ✅ update ONLY assessment
-      { new: true, runValidators: false }
-    );
-
-    if (!updated) {
+    const participant = await Participant.findById(req.params.id);
+    if (!participant) {
       return res.status(404).json({
         success: false,
         message: "Participant not found",
       });
     }
 
+    // 🔒 FETCH EVENT + TRACK
+    const event = await Event.findById(participant.eventId);
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    const track = event.tracks.find(
+      (t) => String(t.id) === String(participant.trackId)
+    );
+
+    if (!track) {
+      return res.status(404).json({
+        success: false,
+        message: "Track not found",
+      });
+    }
+
+    // 🚫 BLOCK IF LOCKED
+    if (track.assessmentLocked) {
+      return res.status(403).json({
+        success: false,
+        message: "Assessment is locked by admin",
+      });
+    }
+
+    // ✅ SAVE ALLOWED
+    const updated = await Participant.findByIdAndUpdate(
+      req.params.id,
+      {
+        $set: {
+          "assessment.criteria": assessment.criteria || [],
+          "assessment.total": assessment.total,
+          "assessment.notes": assessment.notes || "",
+          "assessment.mode": assessment.mode || "criteria",
+          "assessment.evaluatedBy": req.body.evaluatedBy || "sessionChair",
+          status: "EVALUATED",
+        },
+      },
+      { new: true }
+    );
+
     res.json({
       success: true,
-      message: "Participant updated successfully",
       participant: updated,
     });
   } catch (err) {
-    console.error(err);
+    console.error("ASSESSMENT SAVE ERROR:", err);
     res.status(500).json({
       success: false,
-      message: "Server error while updating assessment",
+      message: "Failed to save assessment",
     });
   }
+  const incomingTrackIds = new Set(incoming.tracks.map(t => t.id));
+
+await SessionChair.deleteMany({
+  eventId,
+  trackId: { $nin: [...incomingTrackIds] },
 });
+
+await StudentCoordinator.deleteMany({
+  eventId,
+  trackId: { $nin: [...incomingTrackIds] },
+});
+
+await Participant.deleteMany({
+  eventId,
+  trackId: { $nin: [...incomingTrackIds] },
+});
+
+});
+
+
+app.post("/api/admin/tracks/:eventId/:trackId/lock", async (req, res) => {
+  try {
+    const { eventId, trackId } = req.params;
+    const { locked } = req.body;
+
+    const event = await Event.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ success: false, message: "Event not found" });
+    }
+
+    const track = event.tracks.find(
+      (t) => String(t.id) === String(trackId)
+    );
+
+    if (!track) {
+      return res.status(404).json({ success: false, message: "Track not found" });
+    }
+
+    track.assessmentLocked = Boolean(locked);
+    track.lockedAt = new Date();
+    track.lockedBy = "admin";
+
+    await event.save();
+
+    res.json({
+      success: true,
+      assessmentLocked: track.assessmentLocked,
+    });
+  } catch (err) {
+    console.error("❌ LOCK ROUTE ERROR:", err);
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+});
+
+
+// SESSION CHAIR: Get current track lock status
+
+
+
+
 
 
 
@@ -821,6 +1038,50 @@ const participants = await Participant.find({
 }).sort({ createdAt: 1 });
 
   res.json({ success: true, participants });
+});
+
+// SESSION CHAIR: get current track lock status
+app.get("/api/session/track-status", async (req, res) => {
+  try {
+    const { eventId, trackId } = req.query;
+
+    if (!eventId || !trackId) {
+      return res.status(400).json({
+        success: false,
+        message: "eventId and trackId are required",
+      });
+    }
+
+    const event = await Event.findById(eventId);
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    const track = event.tracks.find(
+      (t) => String(t.id) === String(trackId)
+    );
+
+    if (!track) {
+      return res.status(404).json({
+        success: false,
+        message: "Track not found",
+      });
+    }
+
+    res.json({
+      success: true,
+      assessmentLocked: !!track.assessmentLocked,
+    });
+  } catch (err) {
+    console.error("TRACK STATUS ERROR:", err);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch track status",
+    });
+  }
 });
 
 
@@ -968,6 +1229,63 @@ app.get("/api/admin/events", async (_req, res) => {
   }
 });
 
+// ✅ MUST COME FIRST
+app.get("/api/admin/events/participant-counts", async (req, res) => {
+  try {
+    const counts = await Participant.aggregate([
+      {
+        // ✅ Ignore broken participants
+        $match: {
+          eventId: { $ne: null }
+        }
+      },
+      {
+        $group: {
+          _id: "$eventId",
+          count: { $sum: 1 }
+        }
+      }
+    ]);
+
+    const map = {};
+    counts.forEach((c) => {
+      map[c._id.toString()] = c.count;
+    });
+
+    res.json({ success: true, counts: map });
+  } catch (err) {
+    console.error("Participant count error:", err);
+    res.status(500).json({ success: false });
+  }
+});
+
+
+// ✅ Admin: Get single event by ID
+app.get("/api/admin/events/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const event = await Event.findById(id);
+
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    return res.json({
+      success: true,
+      event,
+    });
+  } catch (err) {
+    console.error("Fetch single event error:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+});
 
 
 app.get("/api/admin/participants/:eventId", async (req, res) => {
@@ -990,6 +1308,193 @@ app.get("/api/admin/session-chairs/:eventId", async (req, res) => {
     res.status(500).json({ success: false });
   }
 });
+// ✅ Admin: Fetch participants by event + track (FOR TRACK DETAILS PANEL)
+app.get("/api/admin/participants", async (req, res) => {
+  try {
+    const { eventId, trackId } = req.query;
+
+    if (!eventId || !trackId) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing eventId or trackId",
+      });
+    }
+
+    const participants = await Participant.find({
+      eventId: new mongoose.Types.ObjectId(eventId),
+      trackId: String(trackId),
+    }).sort({ createdAt: -1 });
+
+    return res.json({
+      success: true,
+      participants,
+    });
+  } catch (err) {
+    console.error("❌ Admin track participants fetch error:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch participants",
+    });
+  }
+});
+
+// ✅ Admin: Fetch Student Coordinator for a Track
+app.get("/api/admin/student-coordinator", async (req, res) => {
+  try {
+    const { eventId, trackId } = req.query;
+
+    if (!eventId || !trackId) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing eventId or trackId",
+      });
+    }
+
+    const coordinator = await StudentCoordinator.findOne({
+      eventId: eventId,
+      trackId: trackId,
+    }).select("name email phone");
+
+    return res.json({
+      success: true,
+      coordinator: coordinator || null,
+    });
+  } catch (err) {
+    console.error("❌ Fetch student coordinator error:", err);
+    return res.status(500).json({ success: false });
+  }
+});
+
+
+app.post(
+  "/api/admin/session-chairs/:id/resend-invite",
+  async (req, res) => {
+    try {
+      const chairId = req.params.id;
+      
+      const chair = await SessionChair.findById(chairId);
+      if (!chair) {
+        return res.status(404).json({
+          success: false,
+          message: "Session chair not found",
+        });
+      }
+      const event = await Event.findById(chair.eventId);
+      const eventTitle = event ? event.title : "CARE Event";
+      // 🔐 generate NEW temporary password
+      const tempPassword = Math.random().toString(36).slice(-8);
+
+      chair.passwordHash = hashPassword(tempPassword);
+      await chair.save();
+
+      // 📧 send mail
+      const transporter = nodemailer.createTransport({
+        service: "gmail",
+        auth: {
+          user: process.env.MAIL_USER,
+          pass: process.env.MAIL_PASS,
+        },
+      });
+
+      await transporter.sendMail({
+  from: `"CARE System" <${process.env.MAIL_USER}>`,
+  to: chair.email,
+  subject: "CARE – Session Chair Invitation",
+  html: `
+  <div style="background:#f0fdf4;padding:24px;font-family:Arial,Helvetica,sans-serif;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:auto;background:#ffffff;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.08);overflow:hidden;">
+      
+      <!-- HEADER -->
+      <tr>
+        <td style="background:#16a34a;padding:20px;text-align:center;">
+          <h1 style="margin:0;color:#ffffff;letter-spacing:2px;">
+            CARE
+          </h1>
+          <p style="margin:4px 0 0;color:#dcfce7;font-size:14px;">
+            Conference Assessment & Review Engine
+          </p>
+        </td>
+      </tr>
+
+      <!-- BODY -->
+      <tr>
+        <td style="padding:28px;color:#1f2937;">
+          <h2 style="margin-top:0;color:#15803d;">
+            Hello ${chair.name},
+          </h2>
+
+          <p style="font-size:15px;line-height:1.6;">
+            You have been appointed as a
+            <strong>${chair.type} Session Chair</strong>
+            for the following track:
+          </p>
+
+          <table width="100%" style="margin:16px 0;border-collapse:collapse;">
+            <tr>
+              <td style="padding:8px;font-weight:bold;color:#374151;">Event</td>
+              <td style="padding:8px;">${eventTitle}</td>
+            </tr>
+            <tr style="background:#f9fafb;">
+              <td style="padding:8px;font-weight:bold;color:#374151;">Track ID</td>
+              <td style="padding:8px;">${chair.trackId}</td>
+            </tr>
+            <tr>
+              <td style="padding:8px;font-weight:bold;color:#374151;">Login Email</td>
+              <td style="padding:8px;">${chair.email}</td>
+            </tr>
+            <tr style="background:#f9fafb;">
+              <td style="padding:8px;font-weight:bold;color:#374151;">Temporary Password</td>
+              <td style="padding:8px;">
+                <span style="background:#dcfce7;color:#166534;padding:6px 10px;border-radius:6px;font-weight:bold;">
+                  ${tempPassword}
+                </span>
+              </td>
+            </tr>
+          </table>
+
+          <p style="font-size:15px;line-height:1.6;">
+            Please log in to the CARE system and change your password after first login.
+          </p>
+
+          <!-- BUTTON -->
+          <div style="text-align:center;margin:24px 0;">
+            <a href="http://localhost:5173/login"
+               style="background:#16a34a;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold;display:inline-block;">
+              Login to CARE
+            </a>
+          </div>
+
+          <p style="font-size:14px;color:#6b7280;">
+            If you did not expect this invitation, you may safely ignore this email.
+          </p>
+        </td>
+      </tr>
+
+      <!-- FOOTER -->
+      <tr>
+        <td style="background:#f9fafb;padding:16px;text-align:center;font-size:12px;color:#6b7280;">
+          © ${new Date().getFullYear()} CARE — Towards Sustainable Research Evaluation
+        </td>
+      </tr>
+
+    </table>
+  </div>
+  `,
+});
+
+
+      console.log("🔁 Invitation resent to:", chair.email);
+
+      res.json({ success: true });
+    } catch (err) {
+      console.error("❌ Resend invite error:", err);
+      res.status(500).json({
+        success: false,
+        message: err.message,
+      });
+    }
+  }
+);
 
 
 /* ------------------------------- Server Start --------------------------- */

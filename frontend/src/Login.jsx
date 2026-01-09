@@ -1,6 +1,7 @@
 // src/Login.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+// or wherever API_BASE is defined
 import "./index.css";
 
 export default function Login() {
@@ -11,103 +12,96 @@ export default function Login() {
   const [mode, setMode] = useState("password"); // password | otp
   const [otp, setOtp] = useState(["", "", "", ""]);
   const [otpVerified, setOtpVerified] = useState(false);
-const normalizeEmail = (email) => email.trim().toLowerCase();
+  const [otpLoading, setOtpLoading] = useState(false);
 
-  const sendOtp = async () => {
+const normalizeEmail = (email) => email.trim().toLowerCase();
+const API_BASE = import.meta.env.VITE_API_BASE;
+
+useEffect(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+}, []);
+
+const sendOtp = async () => {
   if (!email) {
     alert("Please enter your email first.");
     return;
   }
+
+  setOtpLoading(true);
+
   try {
-    const res = await fetch("http://localhost:5000/api/auth/send-otp", {
+    const res = await fetch(`${API_BASE}/api/auth/send-otp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-     
-
-body: JSON.stringify({
-  email: normalizeEmail(email),
-}),
-
-
+      body: JSON.stringify({
+        email: normalizeEmail(email),
+      }),
     });
 
     const data = await res.json();
 
-    // ❌ EMAIL NOT FOUND OR ADMIN RESTRICTION
     if (!res.ok || !data.success) {
       alert(data.message || "No user found with this email.");
-      return; // ⛔ STOP HERE
+      return;
     }
 
-    // ✅ OTP SENT
     alert("OTP sent to your registered email.");
   } catch (err) {
     console.error("Send OTP error:", err);
     alert("Server error while sending OTP.");
+  } finally {
+    setOtpLoading(false);
   }
 };
 
 
+const handleLogin = async (e) => {
+  e.preventDefault();
+  setLoading(true);
+  try {
+    const res = await fetch(`${API_BASE}/api/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: normalizeEmail(email),
+        password,
+      }),
+    });
 
-
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    const normalizedEmail = normalizeEmail(email);
+    let data = null;
     try {
-      const res = await fetch("http://localhost:5000/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        
-
-
-body: JSON.stringify({
-  email: normalizedEmail,
-  password,
-}),
-
-
-      });
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        alert(`❌ ${data.message || "Invalid credentials"}`);
-        setLoading(false);
-        return;
-      }
-
-    if (data.role === "admin") {
-      sessionStorage.setItem("care_role", "admin");
-      navigate("/dashboard");
+      data = await res.json();
+    } catch {
+      data = null;
     }
 
-    if (data.role === "sessionChair") {
-      sessionStorage.setItem("care_role", "sessionChair");
-      sessionStorage.setItem("care_email", normalizedEmail);
-
-      navigate("/session");
+    if (!res.ok) {
+      alert(data?.message || "Login failed");
+      return;
     }
 
-    if (data.role === "studentCoordinator") {
-      sessionStorage.setItem("care_role", "studentCoordinator");
-      sessionStorage.setItem("care_email", normalizedEmail);
+    // ✅ SUCCESS
+    sessionStorage.setItem("care_role", data.role);
+    sessionStorage.setItem("care_email", data.email);
+    
 
-      navigate("/student");
+    if (data.role === "admin") navigate("/dashboard", { replace: true });
+    else if (data.role === "sessionChair") navigate("/session", { replace: true });
+    else if (data.role === "studentCoordinator") navigate("/student", { replace: true });
 
-    }
+  } catch (err) {
+    console.error("LOGIN FETCH ERROR:", err);
+    alert("Server unreachable");
+  } finally {
+    setLoading(false);
+  }
+};
 
 
-
-    } catch (err) {
-      console.error("Login error:", err);
-      alert("⚠️ Server connection failed");
-    } finally {
-      setLoading(false);
-    }
-  };
   const verifyOtp = async (otpValue) => {
   try {
-    const res = await fetch("http://localhost:5000/api/auth/verify-otp", {
+    const res = await fetch(`${API_BASE}/api/auth/verify-otp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       
@@ -133,6 +127,8 @@ body: JSON.stringify({
 
 
     setTimeout(() => {
+      console.log("LOGIN ATTEMPT:", email, password);
+
       if (data.role === "admin") {
         navigate("/dashboard");
       } else if (data.role === "sessionChair") {
@@ -252,12 +248,25 @@ const handleOtpChange = async (e, index) => {
       <>
         {/* SEND OTP BUTTON */}
         <button
-          type="button"
-          onClick={sendOtp}   // function you already know
-          className="w-full py-3 rounded-lg font-bold text-white bg-green-600 hover:bg-green-700"
-        >
-          Send OTP
-        </button>
+  type="button"
+  onClick={sendOtp}
+  disabled={otpLoading}
+  className={`w-full py-3 rounded-lg font-bold text-white transition flex items-center justify-center gap-2 ${
+    otpLoading
+      ? "bg-green-400 cursor-not-allowed"
+      : "bg-green-600 hover:bg-green-700"
+  }`}
+>
+  {otpLoading ? (
+    <>
+      <span className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full" />
+      Sending OTP...
+    </>
+  ) : (
+    "Send OTP"
+  )}
+</button>
+
 
         {/* OTP INPUTS — SAME CARD, NO SIZE CHANGE */}
         <div className="flex justify-between gap-3 mt-6">
