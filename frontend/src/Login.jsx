@@ -290,7 +290,7 @@ const handleOtpChange = async (e, index) => {
 
         {/* Footer */}
         <div className="mt-8 text-center text-sm text-gray-500">
-          © 2025 CARE — Towards Sustainable Research Evaluation 🌱
+          © 2026 CARE — Towards Sustainable Research Evaluation 🌱
         </div>
       </div>
     </div>
