@@ -3310,8 +3310,13 @@ const normalizeCriteriaValue = (raw, max = 10) => {
 
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-green-100/60 backdrop-blur-sm px-4">
-      <div className="w-full max-w-3xl bg-white rounded-2xl p-6 shadow-xl">
+   <div className="fixed inset-0 z-50 flex items-center justify-center bg-green-100/60 backdrop-blur-sm px-4">
+    <div
+      className="
+        w-full max-w-3xl bg-white rounded-2xl shadow-xl
+        max-h-[85vh] overflow-y-auto p-6
+      "
+    >
 
         {/* PARTICIPANT DETAILS */}
 
