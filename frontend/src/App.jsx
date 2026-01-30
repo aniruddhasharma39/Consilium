@@ -1774,14 +1774,19 @@ useEffect(() => {
   </p>
 </div>
 
-        <div className="flex items-center gap-3">
-          <button
-           onClick={() => navigate("/dashboard")}
-            className="px-4 py-2 bg-green-600 text-white rounded-md"
-              >
-             Back to Dashboard
-              </button>
-        </div>
+        <div className="mb-3">
+  <button
+    onClick={() => navigate("/dashboard")}
+    className="
+      text-sm font-medium text-green-700
+      hover:underline
+      flex items-center gap-1
+    "
+  >
+    ← Back to Dashboard
+  </button>
+</div>
+
       </div>
 
 <div className="flex h-[calc(100vh-180px)] border rounded-xl overflow-hidden">
