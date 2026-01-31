@@ -341,7 +341,7 @@ const persistFullEditEvent = async (updatedEvent) => {
     id,
     title: tTitle.trim(),
     description: tDesc.trim(),
-    meetingLink: "",
+   
   };
 
   setEvent((ev) => {
@@ -1539,13 +1539,11 @@ function EventDetails({ events, setEvents }) {
   const navigate = useNavigate();
 
   const [local, setLocal] = useState(null);
-  const [meetingModalOpen, setMeetingModalOpen] = useState(false);
-  const [meetingModalTrackId, setMeetingModalTrackId] = useState(null);
-  const [meetingUrl, setMeetingUrl] = useState("");
   const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
 const [selectedTrackId, setSelectedTrackId] = useState(null);
 const [sessionChairs, setSessionChairs] = useState([]);
 const [studentCoordinator, setStudentCoordinator] = useState(null);
+const [trackStats, setTrackStats] = useState({});
 
 useEffect(() => {
   if (!local || !Array.isArray(local.tracks)) return;
@@ -1594,10 +1592,8 @@ useEffect(() => {
       setLocal({
         ...ev,
         participants: ev.participants || {},
-        tracks: (ev.tracks || []).map((t) => ({
-          ...t,
-          meetingLink: t.meetingLink || "",
-        })),
+       tracks: ev.tracks || []
+
       });
     } else {
       // Attempt to fetch single event from backend (if the list wasn't complete)
@@ -1612,10 +1608,8 @@ useEffect(() => {
               setLocal({
                 ...data.event,
                 participants: data.event.participants || {},
-                tracks: (data.event.tracks || []).map((t) => ({
-                  ...t,
-                  meetingLink: t.meetingLink || "",
-                })),
+               tracks: ev.tracks || []
+
               });
             }
           }
@@ -1626,7 +1620,29 @@ useEffect(() => {
     }
   }, [events, id]);
 
-  
+  useEffect(() => {
+  if (!local?._id) return;
+
+  fetch(`${API_BASE}/api/admin/participants/stats?eventId=${local._id}`)
+    .then(res => res.json())
+    .then(data => {
+      if (data.success) {
+        setTrackStats(data.stats || {});
+      }
+    });
+}, [local]);
+const getProgressColor = (assessed, total) => {
+  if (!total || total === 0) return "bg-gray-300";
+
+  const percent = (assessed / total) * 100;
+
+  if (percent <= 20) return "bg-red-500";
+  if (percent <= 40) return "bg-orange-500";
+  if (percent <= 60) return "bg-yellow-500";
+  if (percent <= 80) return "bg-lime-500";
+  return "bg-green-600";
+};
+
 
   if (!local) {
     return (
@@ -1648,43 +1664,16 @@ useEffect(() => {
     );
   }
 
-  // Helpers
-  const updateTrackMeeting = (trackId, url) => {
-    setLocal((l) => ({
-      ...l,
-      tracks: l.tracks.map((t) =>
-        t.id === trackId ? { ...t, meetingLink: url } : t
-      ),
-    }));
-  };
-
-  const openMeetingModal = (trackId) => {
-    const tr = local.tracks.find((t) => t.id === trackId);
-    setMeetingUrl(tr?.meetingLink || "");
-    setMeetingModalTrackId(trackId);
-    setMeetingModalOpen(true);
-  };
-
-  const saveMeetingFromModal = () => {
-    updateTrackMeeting(meetingModalTrackId, meetingUrl.trim());
-    setMeetingModalOpen(false);
-    setMeetingModalTrackId(null);
-    setMeetingUrl("");
-  };
+  const updateTrackField = (trackId, field, value) => {
+  setLocal((prev) => ({
+    ...prev,
+    tracks: prev.tracks.map((t) =>
+      t.id === trackId ? { ...t, [field]: value } : t
+    ),
+  }));
+};
 
   const updateLocalToGlobal = async () => {
-    // Validation: for any track, if any participant is online, meetingLink must be present
-    for (const tr of local.tracks) {
-      const parts = local.participants?.[tr.id] || [];
-      const hasOnline = parts.some((p) => p.mode === "Online");
-      if (hasOnline && (!tr.meetingLink || !tr.meetingLink.trim())) {
-        alert(
-          `Track ${tr.id} (${tr.title}) must have a meeting link because it has online participants.`
-        );
-        openMeetingModal(tr.id);
-        return false;
-      }
-    }
 
     try {
       // Save to backend (PUT)
@@ -1759,35 +1748,40 @@ useEffect(() => {
 
   return (
     <div className="flex-1 p-6 overflow-auto">
-      <div className="flex items-start justify-between mb-6">
-        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-  <h2 className="text-2xl font-semibold text-gray-800">
-    {local.title}
-  </h2>
+      <div className="mb-6">
+  <div className="relative bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
 
-  <p className="text-sm text-gray-600 text-justify mt-0">
-    {local.description}
-  </p>
+    {/* ✅ Back button (top-right inside card) */}
+    <button
+      onClick={() => navigate("/dashboard")}
+      className="
+        absolute top-4 right-4
+        text-sm font-medium text-green-700
+        hover:underline
+        flex items-center gap-1
+      "
+    >
+      ← Back to Dashboard
+    </button>
 
-  <p className="text-sm text-gray-500 mt-2">
-    Date: {local.date}
-  </p>
+    {/* Event title */}
+    <h2 className="text-2xl font-semibold text-gray-800 pr-32">
+      {local.title}
+    </h2>
+
+    {/* Description */}
+    <p className="text-sm text-gray-600 text-justify mt-1">
+      {local.description}
+    </p>
+
+    {/* Date */}
+    <p className="text-sm text-gray-500 mt-2">
+      Date: {local.date}
+    </p>
+
+  </div>
 </div>
 
-        <div className="mb-3">
-  <button
-    onClick={() => navigate("/dashboard")}
-    className="
-      text-sm font-medium text-green-700
-      hover:underline
-      flex items-center gap-1
-    "
-  >
-    ← Back to Dashboard
-  </button>
-</div>
-
-      </div>
 
 <div className="flex h-[calc(100vh-180px)] border rounded-xl overflow-hidden">
 
@@ -1824,16 +1818,51 @@ useEffect(() => {
             <span className="absolute left-0 top-0 h-full w-1 bg-green-600 rounded-r" />
           )}
 
-          <div className="flex flex-col">
-            <span className={`text-sm font-semibold ${
-              active ? "text-green-700" : "text-gray-800"
-            }`}>
-              {tr.title}
-            </span>
+          <div className="flex flex-col gap-0.5">
 
-            <span className="text-xs text-gray-500 mt-1">
-              Track ID: {tr.id}
-            </span>
+  {/* ✅ Track ID */}
+  <span className="text-[11px] uppercase tracking-wide text-gray-400">
+    Track ID: {tr.id}
+  </span>
+
+  {/* ✅ Track Title */}
+  <span
+    className={`text-sm font-semibold ${
+      active ? "text-green-700" : "text-gray-800"
+    }`}
+  >
+    {tr.title}
+  </span>
+
+  {/* ✅ Assessment count */}
+  <span className="text-xs text-gray-500 mt-1">
+    Assessed:{" "}
+    <span className="font-semibold text-green-700">
+      {trackStats[tr.id]?.assessed ?? 0}
+    </span>
+    {" / "}
+    {trackStats[tr.id]?.total ?? 0}
+  </span>
+
+  {/* ✅ Progress bar (UNCHANGED) */}
+  {trackStats[tr.id] && (
+    <div className="mt-1 w-full bg-gray-200 rounded h-1">
+      <div
+  className={`${getProgressColor(
+    trackStats[tr.id]?.assessed ?? 0,
+    trackStats[tr.id]?.total ?? 0
+  )} h-1 rounded transition-all duration-500`}
+        style={{
+          width: `${
+            trackStats[tr.id].total === 0
+              ? 0
+              : (trackStats[tr.id].assessed /
+                 trackStats[tr.id].total) * 100
+          }%`
+        }}
+      />
+    </div>
+  )}
           </div>
         </button>
       );
@@ -1847,13 +1876,15 @@ useEffect(() => {
   <section className="flex-1 p-6 overflow-auto bg-green-50/40">
     {selectedTrackId ? (
       <TrackDetails
-        eventId={local._id}      // ✅ ADD THIS
-        trackId={selectedTrackId}
-        local={local}
-        studentCoordinator={studentCoordinator}
-        sessionChairs={sessionChairs}
-        onToggleAssessmentLock={toggleAssessmentLock}
-      />
+  eventId={local._id}
+  trackId={selectedTrackId}
+  local={local}
+  studentCoordinator={studentCoordinator}
+  sessionChairs={sessionChairs}
+  onToggleAssessmentLock={toggleAssessmentLock}
+ 
+/>
+
 
 
 
@@ -1869,40 +1900,8 @@ useEffect(() => {
 
 
 
-      {/* Meeting link modal */}
-      {meetingModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-green-100/60 backdrop-blur-sm px-4">
-          <div className="w-full max-w-lg bg-white/95 border border-green-200 rounded-2xl p-6 shadow-xl">
-            <h3 className="text-lg font-semibold mb-3">
-              Meeting Link — Track {meetingModalTrackId}
-            </h3>
-            <input
-              value={meetingUrl}
-              onChange={(e) => setMeetingUrl(e.target.value)}
-              placeholder="https://zoom.us/..."
-              className="w-full border border-green-200 rounded-md px-3 py-2 mb-3"
-            />
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => {
-                  setMeetingModalOpen(false);
-                  setMeetingModalTrackId(null);
-                  setMeetingUrl("");
-                }}
-                className="px-4 py-2 rounded-md border"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={saveMeetingFromModal}
-                className="px-4 py-2 bg-green-600 text-white rounded-md"
-              >
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+  
+      
 
       {/* Save confirmation modal */}
       {saveConfirmOpen && (
@@ -1947,6 +1946,8 @@ function TrackDetails({
   const [filterMode, setFilterMode] = useState("");
   const [marksRange, setMarksRange] = useState([0, 100]);
   const [topLimit, setTopLimit] = useState(0); // 0 = no limit
+
+
 
 
   if (!track) return null;
@@ -2373,16 +2374,33 @@ const exportParticipantsPDF = () => {
   
 </div>
 
-<button
-  onClick={() => onToggleAssessmentLock(trackId)}
-  className={`px-4 py-2 rounded font-semibold ${
-    track.assessmentLocked
-      ? "bg-red-600 text-white"
-      : "bg-green-600 text-white"
-  }`}
->
-  {track.assessmentLocked ? "Assessment Locked" : "Assessment Unlocked"}
-</button>
+<div className="flex items-center gap-4 mt-4">
+
+  {/* 🔒 Assessment Lock */}
+  <button
+    onClick={() => onToggleAssessmentLock(trackId)}
+    className={`px-4 py-2 rounded font-semibold ${
+      track.assessmentLocked
+        ? "bg-red-600 text-white"
+        : "bg-green-600 text-white"
+    }`}
+  >
+    {track.assessmentLocked ? "Assessment Locked" : "Assessment Unlocked"}
+  </button>
+
+  {/* 🔗 Meeting Link (ADMIN EDITABLE) */}
+  <input
+    type="url"
+    placeholder="Paste meeting link here"
+    value={track.meetingLink || ""}
+    onChange={(e) =>
+      updateTrackField(trackId, "meetingLink", e.target.value)
+    }
+    className="flex-1 max-w-md border border-green-200 rounded px-3 py-2 text-sm"
+  />
+</div>
+
+
 
 
 

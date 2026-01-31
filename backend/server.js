@@ -91,13 +91,22 @@ const TrackSchema = new mongoose.Schema(
     id: String,
     title: String,
     description: String,
+
     assessmentLocked: {
       type: Boolean,
-      default: true, // 🔒 locked by default
+      default: true,
+    },
+
+    // ✅ NEW (SAFE, OPTIONAL)
+    meetingLink: {
+      type: String,
+      default: "",
+      trim: true,
     },
   },
   { _id: true }
 );
+
 
 
 const EventSchema = new mongoose.Schema(
@@ -910,9 +919,72 @@ await Participant.deleteMany({
   eventId,
   trackId: { $nin: [...incomingTrackIds] },
 });
-
 });
 
+// ✅ Student Coordinator: Update meeting link for own track
+app.put("/api/student/track/meeting-link", async (req, res) => {
+  try {
+    const { email, eventId, trackId, meetingLink } = req.body;
+
+    if (!email || !eventId || !trackId) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing required fields",
+      });
+    }
+
+    // 1️⃣ Verify student coordinator
+    const student = await StudentCoordinator.findOne({
+      email: email.toLowerCase(),
+      eventId,
+      trackId,
+    });
+
+    if (!student) {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized track access",
+      });
+    }
+
+    // 2️⃣ Load event
+    const event = await Event.findById(eventId);
+    if (!event) {
+      return res.status(404).json({
+        success: false,
+        message: "Event not found",
+      });
+    }
+
+    // 3️⃣ Find track
+    const track = event.tracks.find(
+      (t) => String(t.id) === String(trackId)
+    );
+
+    if (!track) {
+      return res.status(404).json({
+        success: false,
+        message: "Track not found",
+      });
+    }
+
+    // 4️⃣ Update ONLY meeting link
+    track.meetingLink = meetingLink || "";
+
+    await event.save();
+
+    res.json({
+      success: true,
+      meetingLink: track.meetingLink,
+    });
+  } catch (err) {
+    console.error("❌ Meeting link update error:", err);
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+});
 
 app.post("/api/admin/tracks/:eventId/:trackId/lock", async (req, res) => {
   try {
@@ -1161,11 +1233,11 @@ if (!track) {
         date: event.date,
       },
       track: {
-        _id: track._id,          // ✅ MongoDB ID
-        id: track.id,            // display ID (T1, etc.)
-        title: track.title,
-        description: track.description,
-      },
+  _id: track._id,
+  id: track.id,
+  title: track.title,
+  description: track.description,
+},
       sessionChairs,
       participants,
     });
@@ -1256,6 +1328,58 @@ app.get("/api/admin/events/participant-counts", async (req, res) => {
   } catch (err) {
     console.error("Participant count error:", err);
     res.status(500).json({ success: false });
+  }
+});
+// ✅ PUT THIS FIRST
+
+
+app.get("/api/admin/participants/stats", async (req, res) => {
+  try {
+    const { eventId } = req.query;
+
+    if (!eventId) {
+      return res.status(400).json({
+        success: false,
+        message: "eventId is required",
+      });
+    }
+
+    // ✅ Build query safely
+    const query = mongoose.Types.ObjectId.isValid(eventId)
+      ? {
+          $or: [
+            { eventId: eventId },
+            { eventId: new mongoose.Types.ObjectId(eventId) },
+          ],
+        }
+      : { eventId: eventId };
+
+    const participants = await Participant.find(query);
+
+    const stats = {};
+
+    for (const p of participants) {
+      const trackId = String(p.trackId); // 🔑 must match frontend
+
+      if (!stats[trackId]) {
+        stats[trackId] = { total: 0, assessed: 0 };
+      }
+
+      stats[trackId].total += 1;
+
+      // ✅ correct assessed condition
+      if (typeof p.assessment?.total === "number") {
+        stats[trackId].assessed += 1;
+      }
+    }
+
+    res.json({ success: true, stats });
+  } catch (err) {
+    console.error("❌ Participant stats error:", err.message);
+    res.status(500).json({
+      success: false,
+      error: err.message,
+    });
   }
 });
 
