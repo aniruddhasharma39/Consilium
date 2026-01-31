@@ -1772,20 +1772,24 @@ useEffect(() => {
   <p className="text-sm text-gray-500 mt-2">
     Date: {local.date}
   </p>
-</div>
 
-        <div className="mb-3">
+  
+        <div className="mb-3 relative">
   <button
     onClick={() => navigate("/dashboard")}
     className="
+      absolute bottom-0 right-0
       text-sm font-medium text-green-700
       hover:underline
-      flex items-center gap-1
+      flex items-center gap-2
     "
   >
     ← Back to Dashboard
   </button>
 </div>
+
+</div>
+
 
       </div>
 
@@ -2344,12 +2348,12 @@ const exportParticipantsPDF = () => {
 
         <ul className="space-y-1">
           <li>
-            <span>👤</span>
+            <span>-</span>
             {" "}
             {studentCoordinator.name}
           </li>
-         <li className="flex items-center gap-2">
-  <span>✉️</span>
+         <li className="flex items-center gap-1">
+  <span>-</span>
   <span className="flex-1 min-w-0">
     <span
       className="block truncate"
@@ -2361,8 +2365,8 @@ const exportParticipantsPDF = () => {
 </li>
 
           <li>
-            <span>📞</span>
-            
+            <span>-</span>
+            {" "}
             {studentCoordinator.phone}
           </li>
         </ul>
