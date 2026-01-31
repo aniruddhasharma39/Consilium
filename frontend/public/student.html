@@ -326,6 +326,91 @@
       </div>
     </div>
 
+    <!-- ================= PROOF MODAL ================= -->
+<div
+  id="proofModal"
+  class="hidden fixed inset-0 z-50 flex items-center justify-center
+         bg-black/40 backdrop-blur-sm px-4"
+>
+  <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border p-6">
+
+    <h3 class="text-lg font-semibold text-purple-700 mb-4">
+      Upload Presentation Proof
+    </h3>
+
+    <form id="proofForm" class="space-y-4">
+
+      <!-- Hidden Fields -->
+      <input type="hidden" id="proofParticipantId" />
+      <input type="hidden" id="proofPaperId" />
+
+      <!-- Paper ID -->
+      <div>
+        <label class="text-sm font-medium text-gray-700">Paper ID</label>
+        <input
+          id="proofPaperIdView"
+          disabled
+          class="w-full mt-1 border rounded-md px-3 py-2 bg-gray-100 text-sm"
+        />
+      </div>
+
+      <!-- Upload -->
+      <div>
+        <label class="text-sm font-medium text-gray-700">
+          Upload Proof (Camera / Gallery)
+        </label>
+
+        <input
+          type="file"
+          id="proofImage"
+          accept="image/*"
+          capture="environment"
+          required
+          class="w-full mt-1 border border-dashed rounded-md px-3 py-2
+                 text-sm cursor-pointer bg-gray-50 hover:bg-gray-100"
+        />
+
+        <p class="text-xs text-gray-500 mt-1">
+          You can directly click from camera or select from gallery
+        </p>
+      </div>
+
+      <!-- Image Preview -->
+      <div id="proofPreview" class="hidden">
+        <p class="text-sm font-medium text-gray-700 mb-1">Preview</p>
+        <img
+          id="proofPreviewImg"
+          class="w-full rounded-lg border shadow-sm"
+        />
+      </div>
+
+      <!-- Status -->
+      <p id="proofStatus" class="text-sm"></p>
+
+      <!-- Actions -->
+      <div class="flex justify-end gap-3 pt-2">
+        <button
+          type="button"
+          onclick="closeProofModal()"
+          class="px-4 py-2 border rounded-md text-sm"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          id="proofUploadBtn"
+          class="px-4 py-2 bg-purple-600 text-white rounded-md
+                 text-sm hover:bg-purple-700 transition"
+        >
+          Upload Proof
+        </button>
+      </div>
+
+    </form>
+  </div>
+</div>
+
+
     <script>
       const coAuthorsContainer = document.getElementById("coAuthors");
 let coAuthors = [];
@@ -373,6 +458,17 @@ function renderSessionChairs() {
   `).join("");
 }
 
+async function getProofStatus(participantId) {
+  try {
+    const res = await fetch(
+      `http://localhost:5001/api/proof/${participantId}`
+    );
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
 
 async function loadStudentSession() {
   
@@ -426,6 +522,62 @@ document.getElementById("profileAvatar").innerText =
       renderSessionChairs();
 
 }
+
+document.getElementById("proofForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const file = document.getElementById("proofImage").files[0];
+  const participantId = document.getElementById("proofParticipantId").value;
+  const paperId = document.getElementById("proofPaperId").value;
+  const status = document.getElementById("proofStatus");
+  const btn = document.getElementById("proofUploadBtn");
+
+  if (!file) return;
+
+  const formData = new FormData();
+  formData.append("proofImage", file);
+  formData.append("participantId", participantId);
+  formData.append("paperId", paperId);
+  formData.append("eventId", eventId);
+  formData.append("trackId", trackId);
+  formData.append("uploadedBy", studentEmail);
+
+  btn.disabled = true;
+  btn.innerText = "Uploading...";
+  status.innerText = "";
+
+  try {
+    const res = await fetch(
+      "http://localhost:5001/api/proof/upload",
+      {
+        method: "POST",
+        body: formData,
+      }
+    );
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || "Upload failed");
+
+    status.innerHTML = `
+      <span class="text-green-600 font-semibold">
+        ✅ Proof uploaded successfully
+      </span><br/>
+      <a href="${data.url}" target="_blank"
+         class="text-blue-600 underline text-sm">
+        View Uploaded Proof
+      </a>
+    `;
+
+    await loadParticipants();  // reload data            // re-render list
+    closeProofModal();         // close modal
+  } catch (err) {
+    btn.disabled = false;
+    btn.innerText = "Upload Proof";
+    status.innerText = err.message;
+    status.className = "text-red-600 text-sm";
+  }
+});
+
 
 
 
@@ -496,6 +648,7 @@ document.getElementById("profileAvatar").innerText =
 
         `;
 
+        
         previewModal.classList.remove("hidden");
       }
 
@@ -582,6 +735,65 @@ document.getElementById("profileAvatar").innerText =
 
         modal.classList.add("hidden");
       }
+
+async function downloadProof(url, paperId) {
+  try {
+    const res = await fetch(url);
+    const blob = await res.blob();
+
+    const blobUrl = window.URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = blobUrl;
+    a.download = `${paperId}.jpg`;
+
+    document.body.appendChild(a);
+    a.click();
+
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(blobUrl);
+  } catch (err) {
+    alert("Failed to download proof");
+    console.error(err);
+  }
+}
+
+function viewProof(url) {
+  window.open(url, "_blank");
+}
+
+
+
+function openProofModal(index) {
+  const d = data[index];
+
+  document.getElementById("proofParticipantId").value = d._id;
+  document.getElementById("proofPaperId").value = d.paperId;
+  document.getElementById("proofPaperIdView").value = d.paperId;
+
+  document.getElementById("proofImage").value = "";
+  document.getElementById("proofPreview").classList.add("hidden");
+  document.getElementById("proofStatus").innerText = "";
+
+  document.getElementById("proofModal").classList.remove("hidden");
+
+  
+}
+
+function closeProofModal() {
+  document.getElementById("proofModal").classList.add("hidden");
+}
+
+document.getElementById("proofImage").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const img = document.getElementById("proofPreviewImg");
+  img.src = URL.createObjectURL(file);
+
+  document.getElementById("proofPreview").classList.remove("hidden");
+});
+
 
 
       function addCoAuthor() {
@@ -710,109 +922,139 @@ try {
     editParticipantId = null;
     editIndex = null;
 
-    await loadParticipants();   // reload fresh data
-    applyFilters();             // 🔥 FORCE RE-RENDER
+    await loadParticipants();   // reload fresh data          // 🔥 FORCE RE-RENDER
     closeModal();
 
 }
 
-
-
-      function renderList(displayData = data) {
+async function renderList(displayData = data) {
   list.innerHTML = "";
-  displayData.forEach((obj, i) => {
 
-          const card = document.createElement("div");
-          card.className =
-            "border rounded-md p-3 bg-green-50 flex justify-between";
-          card.innerHTML = `
-  <div class="grid grid-cols-[50px_90px_160px_260px_180px_90px_auto] gap-2 text-sm items-center w-full">
+  for (let i = 0; i < displayData.length; i++) {
+    const obj = displayData[i];
 
+    // Fetch proof info
+    const proof = await getProofStatus(obj._id);
+    const hasProof = !!proof;
 
-    <!-- Serial Number -->
-    <div class="font-semibold">${i + 1}</div>
+    // Proof control (NO NAME CHANGE)
+    const proofBlock = `
+  <div class="w-[170px] min-h-[56px] flex flex-col justify-between
+              rounded-lg border bg-white px-2 py-1">
 
-    <!-- Paper ID -->
-     <div class="font-medium whitespace-normal break-words leading-snug">${
-       obj.paperId
-     }</div>
-
-    <!-- Presenter -->
-    <div class="font-medium whitespace-normal break-words leading-snug">
-
-  ${obj.presenterName}
-</div>
-
-    <!-- Paper Title -->
-    <div class="whitespace-normal break-words leading-snug">
-
-      ${obj.paperTitle}
+    <!-- Status -->
+    <div class="text-[11px] font-semibold ${
+      hasProof ? "text-green-700" : "text-gray-500"
+    }">
+      ${hasProof ? "✔ Proof Uploaded" : "⏳ Proof Pending"}
     </div>
 
-    <!-- Institute -->
-    <div class="whitespace-normal break-words leading-snug">
-
-  ${obj.institute}
-</div>
-
-
-    <!-- Mode -->
-   <div>
-  <span class="${
-    obj.mode === "Online"
-      ? "bg-green-100 text-green-700"
-      : "bg-blue-100 text-blue-700"
-  } px-2 py-1 rounded-full text-xs font-semibold">
-    ${obj.mode}
-  </span>
-</div>
-
-
     <!-- Actions -->
-    <div class="flex items-center gap-2">
+    <div class="flex gap-1">
+      ${
+        hasProof
+          ? `
+            <button
+              onclick="viewProof('${proof.url}')"
+              class="flex-1 px-1 py-0.5 rounded bg-green-100
+                     text-green-700 text-[11px] font-semibold
+                     hover:bg-green-200 transition"
+            >
+              View
+            </button>
 
-  <!-- Edit -->
-  <button
-    onclick="openModal(${i})"
-    class="flex items-center gap-1 px-2 py-1 rounded-md
-           bg-blue-50 text-blue-700 text-xs font-semibold
-           hover:bg-blue-100 transition"
-    title="Edit participant"
-  >
-    ✏️ Edit
-  </button>
-
-  <!-- Preview -->
-  <button
-    onclick="openPreview(${i})"
-    class="flex items-center gap-1 px-2 py-1 rounded-md
-           bg-green-50 text-green-700 text-xs font-semibold
-           hover:bg-green-100 transition"
-    title="Preview details"
-  >
-    👁 Preview
-  </button>
-
-  <!-- Delete -->
-  <button
-    onclick="deleteParticipant(${i})"
-    class="flex items-center gap-1 px-2 py-1 rounded-md
-           bg-red-50 text-red-700 text-xs font-semibold
-           hover:bg-red-100 transition"
-    title="Delete participant"
-  >
-    🗑 Delete
-  </button>
-
-</div>
-
+            <button
+              onclick="downloadProof('${proof.url}', '${obj.paperId}')"
+              class="flex-1 px-1 py-0.5 rounded bg-green-50
+                     text-green-700 text-[11px] font-semibold
+                     hover:bg-green-100 transition"
+            >
+              Download
+            </button>
+          `
+          : `
+            <button
+              onclick="openProofModal(${i})"
+              class="w-full px-1 py-0.5 rounded bg-purple-100
+                     text-purple-700 text-[11px] font-semibold
+                     hover:bg-purple-200 transition"
+            >
+              Upload
+            </button>
+          `
+      }
+    </div>
   </div>
 `;
 
-          list.appendChild(card);
-        });
-      }
-function applyFilters() {
+
+    const card = document.createElement("div");
+    card.className =
+      "border rounded-md p-3 bg-green-50 flex justify-between";
+
+    card.innerHTML = `
+      <div class="grid grid-cols-[50px_90px_160px_260px_180px_90px_auto]
+                  gap-2 text-sm items-center w-full">
+
+        <div class="font-semibold">${i + 1}</div>
+        <div class="font-medium break-words">${obj.paperId}</div>
+        <div class="font-medium break-words">${obj.presenterName}</div>
+        <div class="break-words">${obj.paperTitle}</div>
+        <div class="break-words">${obj.institute}</div>
+
+        <div>
+          <span class="${
+            obj.mode === "Online"
+              ? "bg-green-100 text-green-700"
+              : "bg-blue-100 text-blue-700"
+          } px-2 py-1 rounded-full text-xs font-semibold">
+            ${obj.mode}
+          </span>
+        </div>
+        <!-- Actions -->
+<div class="flex items-start gap-3">
+
+  <!-- Proof (fixed width) -->
+  ${proofBlock}
+
+  <!-- Other Actions -->
+  <div class="flex flex-wrap gap-2">
+    <button
+      onclick="openModal(${i})"
+      class="px-2 py-1 rounded-md bg-blue-50 text-blue-700
+             text-xs font-semibold hover:bg-blue-100 transition"
+    >
+      ✏️ Edit
+    </button>
+
+    <button
+      onclick="openPreview(${i})"
+      class="px-2 py-1 rounded-md bg-green-50 text-green-700
+             text-xs font-semibold hover:bg-green-100 transition"
+    >
+      👁 Preview
+    </button>
+
+    <button
+      onclick="deleteParticipant(${i})"
+      class="px-2 py-1 rounded-md bg-red-50 text-red-700
+             text-xs font-semibold hover:bg-red-100 transition"
+    >
+      🗑 Delete
+    </button>
+  </div>
+
+</div>
+
+    `;
+
+    list.appendChild(card);
+  }
+}
+
+
+
+      function applyFilters() {
   let filteredData = [...data];
 
   // 🔍 Search
