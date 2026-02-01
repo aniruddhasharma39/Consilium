@@ -1748,39 +1748,39 @@ const getProgressColor = (assessed, total) => {
 
   return (
     <div className="flex-1 p-6 overflow-auto">
-      <div className="mb-6">
-  <div className="relative bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+      <div className="flex items-start justify-between mb-6">
+        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+  <h2 className="text-2xl font-semibold text-gray-800">
+    {local.title}
+  </h2>
 
-    {/* ✅ Back button (top-right inside card) */}
-    <button
-      onClick={() => navigate("/dashboard")}
-      className="
-        absolute top-4 right-4
-        text-sm font-medium text-green-700
-        hover:underline
-        flex items-center gap-1
-      "
-    >
-      ← Back to Dashboard
-    </button>
+  <p className="text-sm text-gray-600 text-justify mt-0">
+    {local.description}
+  </p>
 
-    {/* Event title */}
-    <h2 className="text-2xl font-semibold text-gray-800 pr-32">
-      {local.title}
-    </h2>
+  <p className="text-sm text-gray-500 mt-2">
+    Date: {local.date}
+  </p>
 
-    {/* Description */}
-    <p className="text-sm text-gray-600 text-justify mt-1">
-      {local.description}
-    </p>
-
-    {/* Date */}
-    <p className="text-sm text-gray-500 mt-2">
-      Date: {local.date}
-    </p>
-
-  </div>
+  
+        <div className="mb-3 relative">
+  <button
+    onClick={() => navigate("/dashboard")}
+    className="
+      absolute bottom-0 right-0
+      text-sm font-medium text-green-700
+      hover:underline
+      flex items-center gap-2
+    "
+  >
+    ← Back to Dashboard
+  </button>
 </div>
+
+</div>
+
+
+      </div>
 
 
 <div className="flex h-[calc(100vh-180px)] border rounded-xl overflow-hidden">
@@ -2345,12 +2345,12 @@ const exportParticipantsPDF = () => {
 
         <ul className="space-y-1">
           <li>
-            <span>👤</span>
+            <span>-</span>
             {" "}
             {studentCoordinator.name}
           </li>
-         <li className="flex items-center gap-2">
-  <span>✉️</span>
+         <li className="flex items-center gap-1">
+  <span>-</span>
   <span className="flex-1 min-w-0">
     <span
       className="block truncate"
@@ -2362,8 +2362,8 @@ const exportParticipantsPDF = () => {
 </li>
 
           <li>
-            <span>📞</span>
-            
+            <span>-</span>
+            {" "}
             {studentCoordinator.phone}
           </li>
         </ul>
