@@ -103,6 +103,42 @@
         id="trackDesc"
         class="text-sm text-gray-600 mt-3 break-words leading-relaxed text-justify"
       ></div>
+
+      <div class="mt-4">
+  <label class="block text-sm font-semibold text-green-700 mb-1">
+    Online Presentation Meeting Link
+  </label>
+
+  <div class="flex items-center gap-2">
+    <input
+      id="meetingLinkInput"
+      type="url"
+      readonly
+      class="flex-1 border rounded-md px-3 py-2 text-sm
+             bg-gray-100 cursor-not-allowed"
+    />
+
+    <button
+      id="editBtn"
+      type="button"
+      onclick="enableEdit()"
+      class="px-4 py-2 border rounded-md text-sm"
+    >
+      Edit
+    </button>
+
+    <button
+      id="updateBtn"
+      type="button"
+      onclick="saveMeetingLink()"
+      class="hidden px-4 py-2 bg-green-600 text-white rounded-md text-sm"
+    >
+      Update
+    </button>
+  </div>
+</div>
+
+
     </div>
 
     <!-- RIGHT 50% : Session Chairs -->
@@ -437,7 +473,9 @@ let sessionChairs = [];
       const searchInput = document.getElementById("searchInput");
 const modeFilter = document.getElementById("modeFilter");
 const sortBy = document.getElementById("sortBy");
-
+ const input = document.getElementById("meetingLinkInput");
+  const editBtn = document.getElementById("editBtn");
+  const updateBtn = document.getElementById("updateBtn");
 function renderSessionChairs() {
   const block = document.getElementById("sessionChairsBlock");
 
@@ -522,8 +560,43 @@ document.getElementById("profileAvatar").innerText =
     document.getElementById("trackDesc").innerText =
       track.description || "";
       renderSessionChairs();
+      populateMeetingLink(track);
+
 
 }
+
+
+  function enableEdit() {
+    input.readOnly = false;
+    input.classList.remove("bg-gray-100", "cursor-not-allowed");
+    input.classList.add("bg-white");
+
+    editBtn.classList.add("hidden");
+    updateBtn.classList.remove("hidden");
+  }
+
+  async function saveMeetingLink() {
+    const meetingLink = input.value.trim();
+    if (!meetingLink) return;
+
+    await fetch(
+      `${API_BASE}/api/event/${eventId}/track/${trackId}/meeting-link`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ meetingLink }),
+      }
+    );
+
+    // 🔒 LOCK FIELD (REAL LOCK)
+    input.readOnly = true;
+    input.classList.add("bg-gray-100", "cursor-not-allowed");
+    input.classList.remove("bg-white");
+
+    editBtn.classList.remove("hidden");
+    updateBtn.classList.add("hidden");
+  }
+
 
 document.getElementById("proofForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -800,8 +873,6 @@ document.getElementById("proofImage").addEventListener("change", (e) => {
 
   document.getElementById("proofPreview").classList.remove("hidden");
 });
-
-
 
       function addCoAuthor() {
       const div = document.createElement("div");
@@ -1147,6 +1218,11 @@ async function renderList(displayData = data) {
         await loadStudentSession();   // wait for IDs
         await loadParticipants();     // now fetch participants
       });
+      function populateMeetingLink(track) {
+        document.getElementById("meetingLinkInput").value =
+          track.meetingLink || "";
+      }
+
 
     </script>
   </body>

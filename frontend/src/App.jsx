@@ -1048,6 +1048,7 @@ const step4Valid =
 
               {event.tracks.length > 0 && (
                 <div className="mt-4 space-y-2">
+                  
                   {event.tracks.map((tr) => (
                     <div
                       key={tr.id}
@@ -1544,6 +1545,7 @@ const [selectedTrackId, setSelectedTrackId] = useState(null);
 const [sessionChairs, setSessionChairs] = useState([]);
 const [studentCoordinator, setStudentCoordinator] = useState(null);
 const [trackStats, setTrackStats] = useState({});
+const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
 useEffect(() => {
   if (!local || !Array.isArray(local.tracks)) return;
@@ -1786,36 +1788,58 @@ const getProgressColor = (assessed, total) => {
       </div>
 
 
-<div className="flex h-[calc(100vh-180px)] border rounded-xl overflow-hidden">
+<div className="flex h-[calc(100vh-180px)] border rounded-xl overflow-hidden relative">
 
   {/* 🟢 LEFT SIDEBAR */}
-  <aside className="w-72 bg-white border-r border-green-100 flex flex-col">
-
+  {/* 🟢 LEFT SIDEBAR */}
+<aside
+  className={`
+    fixed inset-y-0 left-0
+    z-50
+    w-72 bg-white border-r border-green-100
+    flex flex-col
+    transform transition-transform duration-300
+    md:static md:translate-x-0 md:z-auto
+    ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"}
+  `}
+>
   {/* Sidebar Header */}
-  <div className="px-5 py-4 border-b bg-gradient-to-r from-green-50 to-white">
+  <div className="relative px-5 py-4 border-b bg-gradient-to-r from-green-50 to-white">
     <h3 className="text-lg font-bold text-green-700 tracking-wide">
       Tracks
     </h3>
     <p className="text-xs text-gray-500 mt-1">
       Select a track to view details
     </p>
+
+    {/* ❌ Close button (mobile only) */}
+    <button
+      onClick={() => setIsSidebarOpen(false)}
+      className="absolute top-4 right-4 text-gray-500 md:hidden"
+    >
+      ✕
+    </button>
   </div>
+
 
   {/* Track List */}
   <div className="flex-1 overflow-y-auto">
+    
     {local.tracks.map((tr) => {
       const active = selectedTrackId === tr.id;
 
       return (
         <button
-          key={tr.id}
-          onClick={() => setSelectedTrackId(tr.id)}
-          className={`relative w-full px-5 py-4 text-left transition group ${
-            active
-              ? "bg-green-50"
-              : "hover:bg-gray-50"
-          }`}
-        >
+  key={tr.id}
+  onClick={() => {
+    setSelectedTrackId(tr.id);
+    setIsSidebarOpen(false); // 👈 auto-close sidebar
+  }}
+  className={`relative w-full px-5 py-4 text-left transition group ${
+    active ? "bg-green-50" : "hover:bg-gray-50"
+  }`}
+>
+
           {/* Active indicator */}
           {active && (
             <span className="absolute left-0 top-0 h-full w-1 bg-green-600 rounded-r" />
@@ -1873,30 +1897,54 @@ const getProgressColor = (assessed, total) => {
   </div>
 
 </aside>
+{isSidebarOpen && (
+  <div
+    onClick={() => setIsSidebarOpen(false)}
+    className="fixed inset-0 bg-black/40 z-40 md:hidden"
+  />
+)}
 
 
   {/* 🟢 RIGHT CONTENT */}
-  <section className="flex-1 p-6 overflow-auto bg-green-50/40">
-    {selectedTrackId ? (
-      <TrackDetails
-  eventId={local._id}
-  trackId={selectedTrackId}
-  local={local}
-  studentCoordinator={studentCoordinator}
-  sessionChairs={sessionChairs}
-  onToggleAssessmentLock={toggleAssessmentLock}
- 
-/>
+  {/* 🟢 RIGHT CONTENT */}
+<section className="flex-1 p-4 md:p-6 overflow-auto bg-green-50/40">
 
+  {/* 📱 MOBILE: Track selector button */}
+  <div className="mb-4 md:hidden">
+    <button
+      onClick={() => setIsSidebarOpen(true)}
+      className="
+        w-full flex items-center justify-between
+        px-4 py-2 rounded-lg
+        bg-white border border-green-200
+        text-green-700 font-semibold
+      "
+    >
+      {selectedTrackId
+        ? `Track ${selectedTrackId}`
+        : "Select Track"}
+      <span className="text-lg">☰</span>
+    </button>
+  </div>
 
+  {/* 🟢 MAIN CONTENT */}
+  {selectedTrackId ? (
+    <TrackDetails
+      eventId={local._id}
+      trackId={selectedTrackId}
+      local={local}
+      studentCoordinator={studentCoordinator}
+      sessionChairs={sessionChairs}
+      onToggleAssessmentLock={toggleAssessmentLock}
+    />
+  ) : (
+    <div className="text-gray-600">
+      Select a track to view details
+    </div>
+  )}
 
+</section>
 
-    ) : (
-      <div className="text-gray-600">
-        Select a track to view details
-      </div>
-    )}
-  </section>
 
 </div>
 
@@ -1949,6 +1997,8 @@ function TrackDetails({
   const [filterMode, setFilterMode] = useState("");
   const [marksRange, setMarksRange] = useState([0, 100]);
   const [topLimit, setTopLimit] = useState(0); // 0 = no limit
+  const [meetingLink, setMeetingLink] = useState(track.meetingLink || "");
+  const [isEditingMeetingLink, setIsEditingMeetingLink] = useState(false);
 
 
 
@@ -1985,8 +2035,21 @@ function TrackDetails({
     }
   };
 
+
   fetchParticipants();
 }, [eventId, trackId]);
+
+
+const saveMeetingLink = async () => {
+  await fetch(
+    `${API_BASE}/api/event/${eventId}/track/${track.id}/meeting-link`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ meetingLink }),
+    }
+  );
+};
 
 const filteredParticipants = participants
   .filter((p) => {
@@ -2321,11 +2384,11 @@ const exportParticipantsPDF = () => {
 
 {/* TRACK INFO */}
 {/* TRACK INFO */}
-<div className="bg-white rounded-2xl p-6 border border-green-100 shadow-sm">
-  <div className="flex items-start justify-between gap-6">
+<div className="bg-white rounded-2xl p-4 md:p-6 border border-green-100 shadow-sm">
+  <div className="flex flex-col md:flex-row md:items-start gap-6">
 
-    {/* LEFT: Track details (constrained width) */}
-    <div className="flex-1 pr-4">
+    {/* LEFT: Track details */}
+    <div className="flex-1 md:pr-4">
       <h2 className="text-2xl font-bold text-green-700">
         {track.title}
       </h2>
@@ -2334,39 +2397,39 @@ const exportParticipantsPDF = () => {
         Track ID: {track.id}
       </p>
 
-      <p className="text-gray-600 mt-4 text-justify leading-relaxed indent-6">
+      <p className="
+        mt-4 text-sm text-gray-700
+        text-justify leading-relaxed indent-6
+      ">
         {track.description}
       </p>
     </div>
 
-    {/* RIGHT TOP: Student Coordinator */}
+    {/* RIGHT / BELOW (mobile): Student Coordinator */}
     {studentCoordinator && (
-      <div className="bg-green-50 border border-green-100 rounded-xl p-4 text-sm text-gray-700 w-64 shrink-0">
+      <div className="
+        w-full md:w-64
+        bg-green-50 border border-green-100
+        rounded-xl p-4
+        text-sm text-gray-700
+        shrink-0
+      ">
         <div className="font-semibold text-green-700 mb-2">
           Student Coordinator
         </div>
 
         <ul className="space-y-1">
-          <li>
-            <span>-</span>
-            {" "}
+          <li className="break-words">
             {studentCoordinator.name}
           </li>
-         <li className="flex items-center gap-1">
-  <span>-</span>
-  <span className="flex-1 min-w-0">
-    <span
-      className="block truncate"
-      title={studentCoordinator.email}
-    >
-      {studentCoordinator.email}
-    </span>
-  </span>
-</li>
+
+          <li className="flex items-center gap-1 min-w-0">
+            <span className="truncate" title={studentCoordinator.email}>
+              {studentCoordinator.email}
+            </span>
+          </li>
 
           <li>
-            <span>-</span>
-            {" "}
             {studentCoordinator.phone}
           </li>
         </ul>
@@ -2374,34 +2437,78 @@ const exportParticipantsPDF = () => {
     )}
 
   </div>
-  
 </div>
 
-<div className="flex items-center gap-4 mt-4">
 
+{/* ===== TRACK CONTROLS: LOCK + MEETING LINK ===== */}
+<div
+  className="
+    mt-5
+    grid grid-cols-1 md:grid-cols-2 gap-4
+    rounded-xl border border-green-100
+    bg-white p-4
+  "
+>
   {/* 🔒 Assessment Lock */}
-  <button
-    onClick={() => onToggleAssessmentLock(trackId)}
-    className={`px-4 py-2 rounded font-semibold ${
-      track.assessmentLocked
-        ? "bg-red-600 text-white"
-        : "bg-green-600 text-white"
-    }`}
-  >
-    {track.assessmentLocked ? "Assessment Locked" : "Assessment Unlocked"}
-  </button>
+  <div className="flex items-center justify-center">
+    <button
+      onClick={() => onToggleAssessmentLock(trackId)}
+      className={`px-5 py-2 rounded-md font-semibold w-full max-w-xs ${
+        track.assessmentLocked
+          ? "bg-red-600 text-white"
+          : "bg-green-600 text-white"
+      }`}
+    >
+      {track.assessmentLocked
+        ? "Assessment Locked 🔒"
+        : "Assessment Unlocked 🔓"}
+    </button>
+  </div>
 
-  {/* 🔗 Meeting Link (ADMIN EDITABLE) */}
-  <input
-    type="url"
-    placeholder="Paste meeting link here"
-    value={track.meetingLink || ""}
-    onChange={(e) =>
-      updateTrackField(trackId, "meetingLink", e.target.value)
-    }
-    className="flex-1 max-w-md border border-green-200 rounded px-3 py-2 text-sm"
-  />
+  {/* 🔗 Meeting Link */}
+  <div>
+    <label className="block text-sm font-semibold text-gray-700 mb-1">
+      Online Presentation Meeting Link
+    </label>
+
+    <div className="flex gap-2">
+      <input
+        type="url"
+        value={meetingLink}
+        disabled={!isEditingMeetingLink}
+        onChange={(e) => setMeetingLink(e.target.value)}
+        className={`flex-1 border rounded-md px-3 py-2 text-sm ${
+          isEditingMeetingLink
+            ? "bg-white border-gray-300"
+            : "bg-gray-100 border-gray-200 text-gray-700 cursor-not-allowed"
+        }`}
+      />
+
+      {!isEditingMeetingLink ? (
+        <button
+          onClick={() => setIsEditingMeetingLink(true)}
+          className="px-4 py-2 rounded-md text-sm font-semibold
+                     border border-gray-300 bg-white
+                     hover:bg-gray-100 transition"
+        >
+          Edit
+        </button>
+      ) : (
+        <button
+          onClick={async () => {
+            await saveMeetingLink();
+            setIsEditingMeetingLink(false);
+          }}
+          className="px-4 py-2 rounded-md text-sm font-semibold
+                     bg-blue-600 text-white hover:bg-blue-700 transition"
+        >
+          Update
+        </button>
+      )}
+    </div>
+  </div>
 </div>
+
 
 
 
@@ -2932,6 +3039,8 @@ function TrackCard({
   onOpenParticipant,
 }) {
   const totalSubs = participants?.length || 0;
+  const [copied, setCopied] = useState(false);
+
 
   const totalAssessed = participants.filter(
     (p) => p.assessment && p.assessment._saved === true
@@ -2939,6 +3048,20 @@ function TrackCard({
 
   const progressPercent =
     totalSubs > 0 ? Math.round((totalAssessed / totalSubs) * 100) : 0;
+
+    const handleCopyMeetingLink = async () => {
+  try {
+    await navigator.clipboard.writeText(track.meetingLink);
+    setCopied(true);
+
+    setTimeout(() => {
+      setCopied(false);
+    }, 2000);
+  } catch (err) {
+    console.error("Copy failed", err);
+  }
+};
+
 
   return (
     <div className="w-full mt-6 px-6">
@@ -2948,13 +3071,31 @@ function TrackCard({
         <div className="flex items-start justify-between">
           <div
             className="flex-1 pr-6 cursor-pointer"
-            onClick={onToggleCollapse}
           >
-            <div className="text-xl font-semibold text-green-700">
-              {track.id} — {track.title}
-            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  
+  {/* Track Title */}
+  <div className="text-xl font-semibold text-green-700">
+    {track.id} — {track.title}
+  </div>
 
-            <div className="text-sm text-gray-600 mt-1">
+  {/* Start Assessment Button */}
+  <button
+    onClick={onStartAssessment}
+    disabled={track.assessmentLocked}
+    className={`px-4 py-2 rounded-md text-sm font-semibold w-fit ${
+      track.assessmentLocked
+        ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+        : "bg-green-600 text-white hover:bg-green-700 transition"
+    }`}
+  >
+    {track.assessmentLocked ? "Assessment Locked" : "Start Assessment"}
+  </button>
+
+</div>
+
+
+            <div className="text-sm text-justify text-gray-600 mt-1">
               {track.description}
             </div>
 
@@ -2963,6 +3104,66 @@ function TrackCard({
               {chairs.internal ? `${chairs.internal.name} (Internal)` : "—"},{" "}
               {chairs.external ? `${chairs.external.name} (External)` : "—"}
             </div>
+
+            {/* ===== Online Meeting Link ===== */}
+{track?.meetingLink && (
+  <div
+    className="
+      mt-3 inline-flex items-center gap-3
+      max-w-[520px]
+      rounded-lg border border-emerald-200
+      bg-emerald-50 px-3 py-2
+    "
+  >
+    {/* Link text */}
+    <a
+      href={track.meetingLink}
+      target="_blank"
+      rel="noreferrer"
+      className="
+        text-sm text-emerald-900
+        truncate max-w-[260px]
+        hover:underline
+      "
+      title={track.meetingLink}
+    >
+      {track.meetingLink}
+    </a>
+
+    {/* Join button */}
+    <a
+      href={track.meetingLink}
+      target="_blank"
+      rel="noreferrer"
+      className="
+        px-2.5 py-1 rounded-md
+        bg-emerald-600 text-white
+        text-xs font-semibold
+        hover:bg-emerald-700 transition
+        whitespace-nowrap
+      "
+    >
+      Join
+    </a>
+
+    {/* Copy button */}
+    <button
+      onClick={handleCopyMeetingLink}
+      className="
+        px-2 py-1 rounded-md
+        border border-emerald-300
+        bg-white text-emerald-700
+        text-xs font-semibold
+        hover:bg-emerald-100 transition
+        whitespace-nowrap
+      "
+      title="Copy meeting link"
+    >
+      {copied ? "✓ Copied" : "📋 Copy"}
+    </button>
+  </div>
+)}
+
 
             <div className="text-sm text-gray-500 mt-1">
               Submissions: {totalSubs} • Assessed:{" "}
@@ -2980,27 +3181,6 @@ function TrackCard({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onToggleCollapse}
-              className="px-3 py-2 border rounded-md text-sm text-green-700 hover:bg-green-50"
-            >
-              {collapsed ? "Expand" : "Collapse"}
-            </button>
-
-            <button
-              onClick={onStartAssessment}
-              disabled={track.assessmentLocked}
-              className={`px-3 py-2 rounded-md ${
-                track.assessmentLocked
-                  ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                  : "bg-green-600 text-white"
-              }`}
-            >
-              {track.assessmentLocked ? "Assessment Locked" : "Start Assessment"}
-            </button>
-
-          </div>
         </div>
 
         {/* LEGEND */}

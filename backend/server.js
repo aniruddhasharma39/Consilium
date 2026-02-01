@@ -1489,6 +1489,88 @@ app.get("/api/admin/student-coordinator", async (req, res) => {
   }
 });
 
+// ================= UPDATE TRACK MEETING LINK =================
+app.put(
+  "/api/event/:eventId/track/:trackId/meeting-link",
+  // your existing auth middleware
+  async (req, res) => {
+    try {
+      const { eventId, trackId } = req.params;
+      const { meetingLink } = req.body;
+
+      // 🔐 ROLE GUARD
+      
+
+      if (!meetingLink || typeof meetingLink !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: "Valid meeting link is required",
+        });
+      }
+
+      // 🔎 UPDATE TRACK
+      const result = await Event.updateOne(
+        { _id: eventId, "tracks.id": trackId },
+        { $set: { "tracks.$.meetingLink": meetingLink.trim() } }
+      );
+
+      if (result.matchedCount === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Event or track not found",
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "Meeting link updated successfully",
+      });
+    } catch (err) {
+      console.error("❌ UPDATE MEETING LINK ERROR:", err);
+      return res.status(500).json({
+        success: false,
+        message: "Server error",
+      });
+    }
+  }
+);
+
+// ================= GET TRACK MEETING LINK =================
+app.get(
+  "/api/event/:eventId/track/:trackId/meeting-link",
+  async (req, res) => {
+    try {
+      const { eventId, trackId } = req.params;
+
+      const event = await Event.findOne(
+        { _id: eventId, "tracks.id": trackId },
+        { "tracks.$": 1 }
+      );
+
+      if (!event || !event.tracks.length) {
+        return res.status(404).json({
+          success: false,
+          message: "Track not found",
+        });
+      }
+
+      const track = event.tracks[0];
+
+      return res.json({
+        success: true,
+        meetingLink: track.meetingLink || "",
+        assessmentLocked: track.assessmentLocked,
+      });
+    } catch (err) {
+      console.error("❌ GET MEETING LINK ERROR:", err);
+      return res.status(500).json({
+        success: false,
+        message: "Server error",
+      });
+    }
+  }
+);
+
 
 app.post(
   "/api/admin/session-chairs/:id/resend-invite",
