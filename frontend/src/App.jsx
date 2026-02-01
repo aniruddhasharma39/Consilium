@@ -1759,27 +1759,32 @@ const getProgressColor = (assessed, total) => {
   <p className="text-sm text-gray-600 text-justify mt-0">
     {local.description}
   </p>
-
+<div className="mt-3 flex items-center justify-between">
   <p className="text-sm text-gray-500 mt-2">
     Date: {local.date}
   </p>
 
   
-        <div className="mb-3 relative">
-  <button
-    onClick={() => navigate("/dashboard")}
-    className="
-      absolute bottom-0 right-0
-      text-sm font-medium text-green-700
-      hover:underline
-      flex items-center gap-2
-    "
-  >
-    ← Back to Dashboard
-  </button>
-  
-</div>
+    <div className="flex items-center gap-3">
+    {sessionStorage.getItem("care_role") === "admin" && (
+      <button
+        onClick={() => navigate(`/edit/${id}`)}
+        className="px-3 py-1.5 text-sm font-semibold
+                   bg-green-600 text-white rounded-md
+                   hover:bg-green-700"
+      >
+        ✏️ Edit Event
+      </button>
+    )}
 
+    <button
+      onClick={() => navigate("/dashboard")}
+      className="text-sm font-medium text-green-700 hover:underline"
+    >
+      ← Back to Dashboard
+    </button>
+  </div>
+</div>
 
 
 </div>
