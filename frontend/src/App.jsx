@@ -1758,7 +1758,8 @@ const getProgressColor = (assessed, total) => {
   return (
     <div className="flex-1 p-6 overflow-auto">
       <div className="flex items-start justify-between mb-6">
-        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+        <div className="bg-white w-full rounded-xl border border-gray-200 p-6 shadow-sm">
+
   <h2 className="text-2xl font-semibold text-gray-800">
     {local.title}
   </h2>
