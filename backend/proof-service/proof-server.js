@@ -121,33 +121,50 @@ app.post(
   }
 );
 
+
 /**
  * Get proof status
  */
 app.get("/api/proof/:participantId", async (req, res) => {
-  const proof = await Proof.findOne({
-    participantId: req.params.participantId,
-  });
+  try {
+    const proof = await Proof.findOne({
+      participantId: req.params.participantId,
+    });
 
- if (!proof) {
+    if (!proof) {
+      return res.json({
+        success: false,
+        exists: false,
+      });
+    }
+
+    try {
+  const publicId = `CARE/${proof.eventId}/${proof.trackId}/${proof.paperId}`;
+
+  await cloudinary.v2.api.resource(publicId);
+
+  return res.json({
+    success: true,
+    exists: true,
+    url: proof.url,
+  });
+} catch {
+  // Cloudinary asset missing → cleanup DB
+  await Proof.deleteOne({ participantId: proof.participantId });
+
   return res.json({
     success: false,
     exists: false,
+    reason: "Proof file was deleted from storage",
   });
 }
 
-res.json({
-  success: true,
-  exists: true,
-  url: proof.url,
+  } catch (err) {
+    console.error("❌ Get proof error:", err);
+    return res.status(500).json({ message: "Failed to fetch proof" });
+  }
 });
 
-
-  res.json({
-    success: true,
-    url: proof.url,
-  });
-});
 app.delete("/api/proof/:participantId", async (req, res) => {
   try {
     const proof = await Proof.findOneAndDelete({

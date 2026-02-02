@@ -20,6 +20,7 @@ import AdminEventParticipants from "./AdminEventParticipants";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000";
 
+
 /* ----------------------------- Shared Header ----------------------------- */
 function Header({ user, onLogout }) {
   const [open, setOpen] = useState(false);

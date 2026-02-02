@@ -2,7 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
-import "jspdf-autotable";
+import autoTable from "jspdf-autotable";
+
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000";
 
@@ -19,6 +20,20 @@ export default function AdminEventParticipants() {
 const [search, setSearch] = useState("");
 const [sortKey, setSortKey] = useState("");
 const [selectedParticipant, setSelectedParticipant] = useState(null);
+// sorting
+const [sortBy, setSortBy] = useState("");
+const [sortOrder, setSortOrder] = useState("asc");
+const [topLimit, setTopLimit] = useState(0);
+
+// filtering
+const [filterTrack, setFilterTrack] = useState("ALL");
+const [filterInstitute, setFilterInstitute] = useState("");
+const [filterBranch, setFilterBranch] = useState("");
+const [filterMode, setFilterMode] = useState("");
+const [marksRange, setMarksRange] = useState([0, 100]);
+const [showFilters, setShowFilters] = useState(false);
+
+
 
   // 🔐 admin guard
   useEffect(() => {
@@ -40,24 +55,64 @@ const [selectedParticipant, setSelectedParticipant] = useState(null);
       .finally(() => setLoading(false));
   }, [eventId]);
 
-  const filteredParticipants = participants
-  .filter((p) =>
-    selectedTrack === "ALL"
-      ? true
-      : String(p.trackId) === String(selectedTrack)
-  )
+const filteredParticipants = participants
   .filter((p) => {
-    const q = search.toLowerCase();
+    // 🟢 Track filter
+    const trackMatch =
+      filterTrack === "ALL" ||
+      String(p.trackId) === String(filterTrack);
+
+    // 🟢 Institute filter
+    const instituteMatch =
+      !filterInstitute ||
+      p.institute?.toLowerCase().includes(filterInstitute.toLowerCase());
+
+    // 🟢 Branch filter
+    const branchMatch =
+      !filterBranch ||
+      p.branch?.toLowerCase().includes(filterBranch.toLowerCase());
+
+    // 🟢 Mode filter
+    const modeMatch =
+      !filterMode || p.mode === filterMode;
+
+    // 🟢 Marks filter
+    const marks = p.assessment?.total ?? -1;
+    const marksMatch =
+      marks === -1 ||
+      (marks >= marksRange[0] && marks <= marksRange[1]);
+
     return (
-      p.presenterName.toLowerCase().includes(q) ||
-      p.paperId.toLowerCase().includes(q) ||
-      (p.institute || "").toLowerCase().includes(q)
+      trackMatch &&
+      instituteMatch &&
+      branchMatch &&
+      modeMatch &&
+      marksMatch
     );
   })
   .sort((a, b) => {
-    if (!sortKey) return 0;
-    return (a[sortKey] || "").localeCompare(b[sortKey] || "");
-  });
+    if (!sortBy) return 0;
+
+    let valA, valB;
+
+    if (sortBy === "paperId") {
+      valA = a.paperId;
+      valB = b.paperId;
+    }
+
+    if (sortBy === "marks") {
+      valA = a.assessment?.total ?? -1;
+      valB = b.assessment?.total ?? -1;
+    }
+
+    if (sortOrder === "asc") {
+      return valA > valB ? 1 : -1;
+    }
+    return valA < valB ? 1 : -1;
+  })
+  .slice(0, topLimit > 0 ? topLimit : participants.length);
+
+
 const exportData = () =>
   filteredParticipants.map((p) => ({
     "Paper ID": p.paperId,
@@ -67,42 +122,257 @@ const exportData = () =>
     "Mode": p.mode || "",
     "Marks": p.assessment?.total ?? "",
   }));
+const trackName =  filteredParticipants[0]?.trackName || "Track";
 
-const exportCSV = () => {
-  const ws = XLSX.utils.json_to_sheet(exportData());
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Participants");
-  const buf = XLSX.write(wb, { bookType: "csv", type: "array" });
-  saveAs(new Blob([buf]), "participants.csv");
-};
+const exportParticipantsCSV = () => {
+  if (!filteredParticipants.length) {
+    alert("No participants to export");
+    return;
+  }
 
-const exportExcel = () => {
-  const ws = XLSX.utils.json_to_sheet(exportData());
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Participants");
-  const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-  saveAs(new Blob([buf]), "participants.xlsx");
-};
+  const headers = [
+    "S.No",
+    "Paper ID",
+    "Paper Title",
+    "Track Name",
+    "Presenter Name",
+    "Email",
+    "Phone",
+    "Institute",
+    "Branch",
+    "Marks",
+  ];
 
-const exportPDF = () => {
-  const doc = new jsPDF();
-  doc.text("Event Participants", 14, 15);
+  const rows = filteredParticipants.map((p, index) => [
+    index + 1,
+    p.paperId,
+    p.paperTitle,
+    p.trackName,
+    p.presenterName,
+    p.email ?? "",
+    p.phone ?? "",
+    p.institute ?? "",
+    p.branch ?? "",
+    typeof p.assessment?.total === "number"
+      ? p.assessment.total
+      : "Pending",
+  ]);
 
-  doc.autoTable({
-    startY: 20,
-    head: [[
-      "Paper ID",
-      "Presenter",
-      "Institute",
-      "Track",
-      "Mode",
-      "Marks",
-    ]],
-    body: exportData().map((p) => Object.values(p)),
+  const csvContent =
+    [headers, ...rows]
+      .map((row) =>
+        row
+          .map((cell) =>
+            `"${String(cell).replace(/"/g, '""')}"`
+          )
+          .join(",")
+      )
+      .join("\n");
+
+  const blob = new Blob([csvContent], {
+    type: "text/csv;charset=utf-8;",
   });
 
-  doc.save("participants.pdf");
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `participants_track_${trackId}.csv`;
+  link.click();
+
+  URL.revokeObjectURL(url);
 };
+
+const exportParticipantsXLSX = () => {
+  if (!filteredParticipants.length) {
+    alert("No participants to export");
+    return;
+  }
+
+  // ✅ SAME logic as PDF
+  const trackName =
+    filteredParticipants[0]?.trackName || "All Tracks";
+
+  const rows = filteredParticipants.map((p, index) => {
+    const marks =
+      typeof p.assessment?.total === "number"
+        ? p.assessment.total
+        : "Pending";
+
+    return {
+      "S.No": index + 1,
+      "Paper ID": p.paperId,
+      "Paper Title": p.paperTitle,
+      "Track Name": p.trackName,
+      "Presenter Name": p.presenterName,
+      "Email": p.email || "",
+      "Phone": p.phone || "",
+      "Institute": p.institute || "",
+      "Branch": p.branch || "",
+      "Mode": p.mode || "",
+      "Marks": marks,
+      "Remarks": p.assessment?.remarks ?? "",
+      "Submission Link": p.submissionLink ?? "",
+      "Co-Authors": p.coAuthors?.length
+        ? p.coAuthors
+            .map((c) => `${c.name} (${c.email})`)
+            .join("; ")
+        : "",
+    };
+  });
+
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+
+  // ✅ Auto column width (safe even if rows are empty)
+  const colWidths = Object.keys(rows[0]).map((key) => ({
+    wch: Math.max(
+      key.length,
+      ...rows.map((r) => String(r[key] ?? "").length)
+    ) + 2,
+  }));
+
+  worksheet["!cols"] = colWidths;
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(
+    workbook,
+    worksheet,
+    "Participants"
+  );
+
+  // ✅ SAME naming convention as PDF
+  XLSX.writeFile(
+    workbook,
+    `CARE_${selectedTrack}_${trackName}_Final_Assessment_Report.xlsx`
+  );
+};
+
+
+const exportParticipantsPDF = () => {
+  if (!filteredParticipants.length) {
+    alert("No participants to export");
+    return;
+  }
+
+  const doc = new jsPDF("p", "mm", "a4");
+  doc.setFont("helvetica", "normal");
+
+  /* ================= HEADER ================= */
+  doc.setFillColor(240, 253, 244);
+  doc.rect(0, 0, 210, 34, "F");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(22);
+
+  let x = 14;
+  const headerY = 20;
+
+  doc.setTextColor(21, 128, 61);
+  doc.text("C", x, headerY); x += 10;
+
+  doc.setTextColor(22, 163, 74);
+  doc.text("A", x, headerY); x += 10;
+
+  doc.setTextColor(34, 197, 94);
+  doc.text("R", x, headerY); x += 10;
+
+  doc.setTextColor(74, 222, 128);
+  doc.text("E", x, headerY);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(75, 85, 99);
+  doc.text(
+    "Conference Assessment and Review Engine",
+    14,
+    28
+  );
+
+  doc.setDrawColor(200, 200, 200);
+  doc.line(14, 32, 196, 32);
+
+  /* ================= META ================= */
+  let y = 40;
+  doc.setFontSize(10);
+  doc.setTextColor(31, 41, 55);
+
+  const trackName =
+    filteredParticipants[0]?.trackName || "All Tracks";
+
+  doc.text(
+    `Track: ${selectedTrack === "ALL" ? "All" : selectedTrack} – ${trackName}`,
+    14,
+    y
+  );
+  y += 10;
+
+  /* ================= TABLE ================= */
+  const tableRows = filteredParticipants.map((p, index) => {
+    const marks =
+      typeof p.assessment?.total === "number"
+        ? p.assessment.total
+        : "Pending";
+
+    return [
+      index + 1,
+      p.paperId,
+      p.paperTitle,
+      p.trackName,
+      p.presenterName,
+      p.phone || "",
+      p.email || "",
+      marks,
+    ];
+  });
+
+  autoTable(doc, {
+    startY: y,
+    head: [[
+      "S.No",
+      "Paper ID",
+      "Paper Title",
+      "Track",
+      "Presenter",
+      "Phone",
+      "Email",
+      "Marks",
+    ]],
+    body: tableRows,
+    theme: "grid",
+    styles: {
+      font: "helvetica",
+      fontSize: 9,
+      cellPadding: 3,
+    },
+    headStyles: {
+      fillColor: [22, 163, 74],
+      textColor: 255,
+      fontStyle: "bold",
+    },
+    margin: { left: 14, right: 14 },
+  });
+
+  /* ================= FOOTER ================= */
+  const pageCount = doc.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(9);
+    doc.setTextColor(107, 114, 128);
+    doc.text(
+      `Generated by CARE • Page ${i} of ${pageCount}`,
+      105,
+      290,
+      { align: "center" }
+    );
+  }
+
+  /* ================= SAVE ================= */
+  doc.save(
+    `CARE_${selectedTrack}_${trackName}_Final_Assessment_Report.pdf`
+  );
+};
+
+
 
   if (loading) {
     return <div className="p-6">Loading participants…</div>;
@@ -127,61 +397,158 @@ const exportPDF = () => {
      {/* FILTERS + ACTIONS */}
 <div className="flex flex-wrap gap-4 items-center mb-6">
   {/* SEARCH */}
-  <input
-    type="text"
-    placeholder="Search presenter / paper / institute"
-    value={search}
-    onChange={(e) => setSearch(e.target.value)}
-    className="border rounded px-3 py-2 text-sm"
-  />
+  {/* ================= CONTROLS WRAPPER ================= */}
+<div className="bg-white border border-green-100 rounded-xl p-4 mb-6 w-full">
 
-  {/* TRACK FILTER */}
-  <select
-    value={selectedTrack}
-    onChange={(e) => setSelectedTrack(e.target.value)}
-    className="border rounded px-3 py-2 text-sm"
-  >
-    <option value="ALL">All Tracks</option>
-    {tracks.map((t) => (
-      <option key={t.id} value={t.id}>
-        {t.title}
-      </option>
-    ))}
-  </select>
+  {/* HEADER ROW */}
+  <div className="flex items-center justify-between mb-3">
+    <h3 className="text-sm font-semibold text-gray-700">
+      Sorting & Filtering
+    </h3>
 
-  {/* SORT */}
-  <select
-    value={sortKey}
-    onChange={(e) => setSortKey(e.target.value)}
-    className="border rounded px-3 py-2 text-sm"
-  >
-    <option value="">No Sorting</option>
-    <option value="presenterName">Presenter Name</option>
-    <option value="trackName">Track Name</option>
-  </select>
-
-  {/* EXPORT */}
-  <div className="ml-auto flex gap-2">
     <button
-      onClick={exportCSV}
-      className="px-3 py-2 text-sm border rounded hover:bg-gray-50"
+      onClick={() => setShowFilters((v) => !v)}
+      className="text-sm font-medium text-green-700 hover:underline"
     >
-      CSV
-    </button>
-    <button
-      onClick={exportExcel}
-      className="px-3 py-2 text-sm border rounded hover:bg-gray-50"
-    >
-      Excel
-    </button>
-    <button
-      onClick={exportPDF}
-      className="px-3 py-2 text-sm border rounded hover:bg-gray-50"
-    >
-      PDF
+      {showFilters ? "Hide Filters ▲" : "Show Filters ▼"}
     </button>
   </div>
-</div>      
+
+  {/* ================= COLLAPSIBLE FILTERS ================= */}
+  {showFilters && (
+    <div className="space-y-4">
+
+      {/* SORTING */}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm font-semibold text-gray-700">
+          Sort
+        </span>
+
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="border rounded-lg px-3 py-1.5 text-sm"
+        >
+          <option value="">Select field</option>
+          <option value="paperId">Paper ID</option>
+          <option value="marks">Total Marks</option>
+        </select>
+
+        <select
+          value={sortOrder}
+          onChange={(e) => setSortOrder(e.target.value)}
+          className="border rounded-lg px-3 py-1.5 text-sm"
+        >
+          <option value="asc">Ascending</option>
+          <option value="desc">Descending</option>
+        </select>
+
+        <select
+          value={topLimit}
+          onChange={(e) => setTopLimit(Number(e.target.value))}
+          className="border rounded-lg px-3 py-1.5 text-sm"
+        >
+          <option value={0}>Show all</option>
+          <option value={2}>Top 2</option>
+          <option value={3}>Top 3</option>
+          <option value={5}>Top 5</option>
+        </select>
+      </div>
+
+      {/* FILTERING */}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm font-semibold text-gray-700">
+          Filter
+        </span>
+
+        {/* Track */}
+        <select
+          value={filterTrack}
+          onChange={(e) => setFilterTrack(e.target.value)}
+          className="border rounded-lg px-3 py-1.5 text-sm"
+        >
+          <option value="ALL">All Tracks</option>
+          {tracks.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.title}
+            </option>
+          ))}
+        </select>
+
+        <input
+          type="text"
+          placeholder="Institute"
+          value={filterInstitute}
+          onChange={(e) => setFilterInstitute(e.target.value)}
+          className="border rounded-lg px-3 py-1.5 text-sm"
+        />
+
+        <input
+          type="text"
+          placeholder="Branch"
+          value={filterBranch}
+          onChange={(e) => setFilterBranch(e.target.value)}
+          className="border rounded-lg px-3 py-1.5 text-sm"
+        />
+
+        <select
+          value={filterMode}
+          onChange={(e) => setFilterMode(e.target.value)}
+          className="border rounded-lg px-3 py-1.5 text-sm"
+        >
+          <option value="">All modes</option>
+          <option value="Online">Online</option>
+          <option value="Offline">Offline</option>
+        </select>
+
+        <input
+          type="number"
+          placeholder="Min marks"
+          className="border rounded-lg px-2 py-1.5 text-sm w-24"
+          value={marksRange[0]}
+          onChange={(e) =>
+            setMarksRange([Number(e.target.value), marksRange[1]])
+          }
+        />
+
+        <span className="text-gray-400 text-sm">–</span>
+
+        <input
+          type="number"
+          placeholder="Max marks"
+          className="border rounded-lg px-2 py-1.5 text-sm w-24"
+          value={marksRange[1]}
+          onChange={(e) =>
+            setMarksRange([marksRange[0], Number(e.target.value)])
+          }
+        />
+      </div>
+    </div>
+  )}
+
+  {/* ================= EXPORT ACTIONS (ALWAYS VISIBLE) ================= */}
+  <div className="mt-4 pt-3 border-t border-gray-200 flex justify-end gap-3">
+    <button
+      onClick={exportParticipantsXLSX}
+      className="px-3 py-1.5 text-sm font-medium rounded-lg
+                 bg-emerald-600 text-white hover:bg-emerald-700 transition"
+    >
+      Export XLSX
+    </button>
+
+    <button
+      onClick={exportParticipantsPDF}
+      className="px-3 py-1.5 text-sm font-medium rounded-lg
+                 bg-teal-600 text-white hover:bg-teal-700 transition"
+    >
+      Export PDF
+    </button>
+  </div>
+</div>
+
+
+</div>
+
      {/* LIST */}
 <div className="space-y-3">
 
@@ -211,20 +578,57 @@ const exportPDF = () => {
             {p.presenterName}
           </span>
         </div>
-
         <div className="text-sm text-gray-700 mt-1 truncate">
-          {p.paperTitle}
-        </div>
+  {p.paperTitle}
+</div>
 
-        <div className="text-xs text-gray-500 mt-1">
-          Track: <b>{p.trackName}</b>
-        </div>
+{/* Institute + Branch */}
+<div className="text-xs text-gray-600 mt-1">
+  <span className="font-medium">{p.institute}</span>
+  {p.branch && (
+    <>
+      {" · "}
+      <span className="text-gray-500">{p.branch}</span>
+    </>
+  )}
+</div>
+
+<div className="text-xs text-gray-500 mt-1">
+  Track: <b>{p.trackName}</b>
+</div>
+
       </div>
 
       {/* RIGHT */}
-      <div className="text-sm text-green-700 font-medium">
-        View →
-      </div>
+    {/* RIGHT */}
+<div className="flex flex-col items-end gap-2">
+  {/* MARKS */}
+  {typeof p.assessment?.total === "number" ? (
+    <div
+      className="w-10 h-10 flex items-center justify-center
+                 rounded-full bg-green-600 text-white
+                 text-sm font-bold"
+      title="Marks submitted"
+    >
+      {p.assessment.total}
+    </div>
+  ) : (
+    <div
+      className="px-3 py-1 rounded-full
+                 bg-red-100 text-red-700
+                 text-xs font-semibold"
+      title="Marks pending"
+    >
+      Pending
+    </div>
+  )}
+
+  {/* VIEW */}
+  <div className="text-sm text-green-700 font-medium">
+    View →
+  </div>
+</div>
+
     </div>
   ))}
 

@@ -644,7 +644,8 @@ document.getElementById("proofForm").addEventListener("submit", async (e) => {
       </a>
     `;
 
-    await loadParticipants();  // reload data            // re-render list
+    await loadParticipants(); 
+    resetProofForm(); // reload data            // re-render list
     closeProofModal();         // close modal
   } catch (err) {
     btn.disabled = false;
@@ -836,16 +837,39 @@ async function downloadProof(url, paperId) {
 
 function viewProof(url) {
   if (!url || !url.startsWith("http")) {
-    alert("Proof file not available. Please upload again.");
+    alert("⚠️ Proof not available. Please upload again.");
     return;
   }
-  window.open(url, "_blank", "noopener,noreferrer");
+
+  fetch(url, { method: "HEAD" })
+    .then(res => {
+      if (!res.ok) {
+        alert("⚠️ Proof file was removed. Please re-upload.");
+        return;
+      }
+      window.open(url, "_blank", "noopener,noreferrer");
+    })
+    .catch(() => {
+      alert("⚠️ Unable to access proof. Please re-upload.");
+    });
+}
+
+function resetProofForm() {
+  const btn = document.getElementById("proofUploadBtn");
+  const status = document.getElementById("proofStatus");
+
+  btn.disabled = false;
+  btn.innerText = "Upload Proof";
+
+  status.innerText = "";
+  status.className = "text-sm";
 }
 
 
 
 
 function openProofModal(index) {
+  resetProofForm();
   const d = data[index];
 
   document.getElementById("proofParticipantId").value = d._id;
