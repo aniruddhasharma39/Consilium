@@ -77,12 +77,24 @@ function Header({ user, onLogout }) {
 /* -------------------------------- Dashboard -------------------------------- */
 function Dashboard({ events, refreshEvents }) {
   const [participantCounts, setParticipantCounts] = useState({});
+  const [sessionChairCounts, setSessionChairCounts] = useState({});
+
   useEffect(() => {
   fetch(`${API_BASE}/api/admin/events/participant-counts`)
     .then((res) => res.json())
     .then((data) => {
       if (data.success) {
         setParticipantCounts(data.counts || {});
+      }
+    });
+}, []);
+
+useEffect(() => {
+  fetch(`${API_BASE}/api/admin/events/session-chair-counts`)
+    .then((res) => res.json())
+    .then((data) => {
+      if (data.success) {
+        setSessionChairCounts(data.counts || {});
       }
     });
 }, []);
@@ -150,7 +162,7 @@ function Dashboard({ events, refreshEvents }) {
             Chairs
           </div>
           <div className="text-lg font-semibold text-gray-800">
-            {ev.sessionChairs?.length || 0}
+            {sessionChairCounts[ev._id || ev.id] || 0}
           </div>
         </div>
 
@@ -2585,6 +2597,12 @@ const exportParticipantsPDF = () => {
   );
 };
 
+const submissionUrl =
+  selectedParticipant?.submissionLink
+    ? selectedParticipant.submissionLink.startsWith("http")
+      ? selectedParticipant.submissionLink
+      : `https://${selectedParticipant.submissionLink}`
+    : "";
 
 
 
@@ -3035,13 +3053,15 @@ const exportParticipantsPDF = () => {
     <div className="font-semibold text-gray-800 mb-1">Submission</div>
     {selectedParticipant.submissionLink ? (
       <a
-        href={selectedParticipant.submissionLink}
-        target="_blank"
-        rel="noreferrer"
-        className="text-sm text-green-700 hover:underline break-all"
-      >
-        Open Drive Folder
-      </a>
+  href={submissionUrl}
+  target="_blank"
+  rel="noreferrer"
+  className="text-sm text-green-700 hover:underline break-all"
+>
+  Open Drive Folder
+</a>
+
+
     ) : (
       <div className="text-sm text-gray-500">No submission link</div>
     )}

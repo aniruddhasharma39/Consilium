@@ -475,6 +475,35 @@ console.log("MAIL_USER =", process.env.MAIL_USER);
   }
 });
 
+app.get("/api/admin/events/session-chair-counts", async (req, res) => {
+  try {
+    const counts = await SessionChair.aggregate([
+      {
+        $match: {
+          eventId: { $ne: null },
+        },
+      },
+      {
+        $group: {
+          _id: "$eventId",
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+
+    const map = {};
+    counts.forEach((c) => {
+      map[c._id] = c.count;
+    });
+
+    res.json({ success: true, counts: map });
+  } catch (err) {
+    console.error("Session chair count error:", err);
+    res.status(500).json({ success: false });
+  }
+});
+
+
 app.post("/api/auth/verify-otp", async (req, res) => {
   const { email, otp } = req.body;
 
@@ -530,6 +559,10 @@ app.put("/api/admin/events/:id", async (req, res) => {
   try {
     const eventData = req.body;
     const incoming = req.body;
+    const incomingChairs = Array.isArray(incoming.sessionChairs)
+  ? incoming.sessionChairs
+  : [];
+
     const eventId = req.params.id;
 
     const oldEvent = await Event.findById(eventId);
@@ -601,8 +634,73 @@ for (const chair of eventData.sessionChairs || []) {
 const hasSessionChairUpdate = Array.isArray(incoming.sessionChairs);
 
 if (hasSessionChairUpdate) {
-  const incomingChairs = incoming.sessionChairs;
+  const incoming = req.body;
 
+const incomingChairs = Array.isArray(incoming.sessionChairs)
+  ? incoming.sessionChairs
+  : [];
+
+if (incomingChairs.length > 0) {
+  // ===================== SESSION CHAIR SYNC =====================
+
+// normalize incoming chairs
+const normalizedChairs = incomingChairs.map((c) => ({
+  ...c,
+  email: c.email.toLowerCase().trim(),
+}));
+
+// fetch existing chairs for this event
+const dbChairs = await SessionChair.find({ eventId });
+
+// create a lookup map: email-trackId → chair
+const dbChairMap = new Map(
+  dbChairs.map((c) => [`${c.email}-${c.trackId}`, c])
+);
+
+// keys sent from frontend
+const incomingChairKeys = new Set(
+  normalizedChairs.map((c) => `${c.email}-${c.trackId}`)
+);
+
+// 🔹 UPSERT (create or update)
+for (const c of normalizedChairs) {
+  const key = `${c.email}-${c.trackId}`;
+
+  if (!dbChairMap.has(key)) {
+    // ➕ NEW CHAIR
+    await SessionChair.create({
+      name: c.name,
+      email: c.email,
+      phone: c.phone,
+      type: c.type,
+      passwordHash: hashPassword(c.password),
+      trackId: c.trackId,
+      eventId,
+    });
+  } else {
+    // ✏️ UPDATE EXISTING
+    await SessionChair.updateOne(
+      { email: c.email, trackId: c.trackId, eventId },
+      {
+        $set: {
+          name: c.name,
+          phone: c.phone,
+          type: c.type,
+        },
+      }
+    );
+  }
+}
+
+// 🗑️ DELETE REMOVED CHAIRS
+for (const db of dbChairs) {
+  const key = `${db.email}-${db.trackId}`;
+  if (!incomingChairKeys.has(key)) {
+    await SessionChair.deleteOne({ _id: db._id });
+  }
+}
+
+}
   const normalizedChairs = incomingChairs.map(c => ({
     ...c,
     email: c.email.toLowerCase().trim(),
