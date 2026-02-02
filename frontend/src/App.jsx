@@ -2807,146 +2807,124 @@ const exportParticipantsPDF = () => {
 </div>
 {selectedParticipant && (
   <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
-    <div className="bg-white rounded-2xl w-full max-w-2xl p-6 relative">
+    <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col relative">
+
 
       {/* Header */}
-      <div className="flex justify-between items-start mb-4">
-        <h3 className="text-lg font-semibold text-green-700">
-          Participant Details
-        </h3>
-        <button
-          onClick={() => setSelectedParticipant(null)}
-          className="text-gray-400 hover:text-gray-600"
-        >
-          ✕
-        </button>
-      </div>
-
+      <div className="flex justify-between items-start px-6 py-4 border-b">
+  <h3 className="text-lg font-semibold text-green-700">
+    Participant Details
+  </h3>
+  
+</div>
+<div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
       {/* Presenter */}
-      <div className="mb-4">
-        <div className="font-semibold text-gray-800 mb-1">
-          Presenter
-        </div>
-        <div className="text-sm text-gray-700 space-y-1">
-          <div>{selectedParticipant.presenterName}</div>
-          <div>{selectedParticipant.email}</div>
-          <div>{selectedParticipant.phone}</div>
-          <div>
-            {selectedParticipant.institute} • {selectedParticipant.branch}
-          </div>
-        </div>
+      <div>
+    <div className="font-semibold text-gray-800 mb-1">Presenter</div>
+    <div className="text-sm text-gray-700 space-y-1">
+      <div>{selectedParticipant.presenterName}</div>
+      <div>{selectedParticipant.email}</div>
+      <div>{selectedParticipant.phone}</div>
+      <div>
+        {selectedParticipant.institute} • {selectedParticipant.branch}
       </div>
-
+    </div>
+  </div>
       {/* Paper */}
-      <div className="mb-4">
-        <div className="font-semibold text-gray-800 mb-1">
-          Paper
-        </div>
-        <div className="text-sm text-gray-700 space-y-1">
-          <div>Paper ID: {selectedParticipant.paperId}</div>
-          <div>{selectedParticipant.paperTitle}</div>
-          <div>
-            Presentation Mode: {selectedParticipant.mode}
-          </div>
-        </div>
-      </div>
-
+      <div>
+    <div className="font-semibold text-gray-800 mb-1">Paper</div>
+    <div className="text-sm text-gray-700 space-y-1">
+      <div>Paper ID: {selectedParticipant.paperId}</div>
+      <div>{selectedParticipant.paperTitle}</div>
+      <div>Presentation Mode: {selectedParticipant.mode}</div>
+    </div>
+  </div>
       {/* Submission */}
-      <div className="mb-4">
-        <div className="font-semibold text-gray-800 mb-1">
-          Submission
-        </div>
-        {selectedParticipant.submissionLink ? (
-          <a
-            href={selectedParticipant.submissionLink}
-            target="_blank"
-            rel="noreferrer"
-            className="text-sm text-green-700 hover:underline break-all"
-          >
-            Open Drive Folder
-          </a>
-        ) : (
-          <div className="text-sm text-gray-500">
-            No submission link
-          </div>
-        )}
-      </div>
+      <div>
+    <div className="font-semibold text-gray-800 mb-1">Submission</div>
+    {selectedParticipant.submissionLink ? (
+      <a
+        href={selectedParticipant.submissionLink}
+        target="_blank"
+        rel="noreferrer"
+        className="text-sm text-green-700 hover:underline break-all"
+      >
+        Open Drive Folder
+      </a>
+    ) : (
+      <div className="text-sm text-gray-500">No submission link</div>
+    )}
+  </div>
 
       {/* Co-authors */}
       <div>
-        <div className="font-semibold text-gray-800 mb-1">
-          Co-authors
-        </div>
-        {selectedParticipant.coAuthors?.length ? (
-          <ul className="text-sm text-gray-700 space-y-1">
-            {selectedParticipant.coAuthors.map((c, i) => (
-              <li key={i}>
-                {c.name} ({c.email})
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="text-sm text-gray-500">
-            No co-authors added
-          </div>
-        )}
+    <div className="font-semibold text-gray-800 mb-1">Co-authors</div>
+    {selectedParticipant.coAuthors?.length ? (
+      <ul className="text-sm text-gray-700 space-y-1">
+        {selectedParticipant.coAuthors.map((c, i) => (
+          <li key={i}>
+            {c.name} ({c.email})
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <div className="text-sm text-gray-500">No co-authors added</div>
+    )}
+  </div>
+
+     {/* Assessment */}
+  <div>
+    <h4 className="text-lg font-semibold text-green-700 mb-2">
+      Assessment Breakdown
+    </h4>
+{selectedParticipant.assessment?.criteria?.length === 5 ? (
+      <table className="w-full border text-sm">
+        <thead className="bg-green-100">
+          <tr>
+            <th className="border px-3 py-2 text-left">Criteria</th>
+            <th className="border px-3 py-2 text-center">Marks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {selectedParticipant.assessment.criteria.map((score, idx) => (
+            <tr key={idx}>
+              <td className="border px-3 py-2">Criteria {idx + 1}</td>
+              <td className="border px-3 py-2 text-center font-semibold">
+                {score}
+              </td>
+            </tr>
+          ))}
+          <tr className="bg-gray-100 font-bold">
+            <td className="border px-3 py-2">Total</td>
+            <td className="border px-3 py-2 text-center">
+              {selectedParticipant.assessment.total}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    ) : (
+      <div className="text-sm text-gray-500 italic">
+        Assessment not completed yet.
       </div>
-
-      {/* ASSESSMENT DETAILS */}
-      <div className="mt-6">
-        <h4 className="text-lg font-semibold text-green-700 mb-3">
-          Assessment Breakdown
-        </h4>
-
-        {selectedParticipant.assessment?.criteria?.length === 5 ? (
-          <table className="w-full border border-gray-300 text-sm rounded overflow-hidden">
-            <thead className="bg-green-100">
-              <tr>
-                <th className="border px-3 py-2 text-left">Criteria</th>
-                <th className="border px-3 py-2 text-center">Marks</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {selectedParticipant.assessment.criteria.map((score, idx) => (
-                <tr key={idx}>
-                  <td className="border px-3 py-2">
-                    Criteria {idx + 1}
-                  </td>
-                  <td className="border px-3 py-2 text-center font-semibold">
-                    {score}
-                  </td>
-                </tr>
-              ))}
-
-              <tr className="bg-gray-100 font-bold">
-                <td className="border px-3 py-2">Total</td>
-                <td className="border px-3 py-2 text-center">
-                  {selectedParticipant.assessment.total}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        ) : (
-          <div className="text-sm text-gray-500 italic">
-            Assessment not completed yet.
-          </div>
-        )}
-      </div>
-
-
+    )}
     </div>
-  </div>
-)}
-  </div>
-
+</div>
+<div className="px-6 py-3 border-t flex justify-end">
+  <button
+    onClick={() => setSelectedParticipant(null)}
+    className="px-4 py-2 border rounded-md"
+  >
+    Close
+  </button>
 </div>
 
-
-
-
-
-
+      </div>
+      
+    </div>
+    
+)}
+  </div>
+</div>
     </div>
   );
 }

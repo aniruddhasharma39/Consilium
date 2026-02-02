@@ -182,10 +182,7 @@ const exportPDF = () => {
       PDF
     </button>
   </div>
-</div>
-
-
-      
+</div>      
      {/* LIST */}
 <div className="space-y-3">
 
