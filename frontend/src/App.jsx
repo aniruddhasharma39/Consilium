@@ -219,7 +219,12 @@ function CreateEvent({
   ];
   const [activeStep, setActiveStep] = useState(1);
   const [completed, setCompleted] = useState([]);
-  
+  const [saving, setSaving] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+
+  const markDirty = () => setIsDirty(true);
+
+
 
 
   // if editing an existing event, prefill
@@ -231,37 +236,28 @@ function CreateEvent({
   };
 
   useEffect(() => {
-    const ev = findEventToEdit();
-    if (ev) {
-      setEvent({
-         _id: ev._id, 
-  id: ev._id || ev.id,
-  title: ev.title || "",
-  description: ev.description || "",
-  date: ev.date || "",
-  tracks: Array.isArray(ev.tracks) ? ev.tracks.map((t) => ({ ...t })) : [],
-sessionChairs: Array.isArray(ev.sessionChairs)
-  ? ev.sessionChairs.map((s) => ({ ...s }))
-  : [],
-studentCoordinators: Array.isArray(ev.studentCoordinators)
-  ? ev.studentCoordinators.map((s) => ({ ...s }))
-  : [],
+  if (!isEdit || !editEventId || !Array.isArray(events)) return;
 
-  participants: ev.participants || {},
-});
+  const ev = events.find(
+    (e) => e._id === editEventId || e.id === editEventId
+  );
 
-      // mark completed steps heuristically
-      if (ev.title && ev.date)
-        setCompleted((prev) => (prev.includes(1) ? prev : [...prev, 1]));
-      if (ev.tracks && ev.tracks.length > 0)
-        setCompleted((prev) => (prev.includes(2) ? prev : [...prev, 2]));
-      if (ev.sessionChairs && ev.sessionChairs.length > 0)
-        setCompleted((prev) => (prev.includes(3) ? prev : [...prev, 3]));
-      if (ev.participants && Object.keys(ev.participants).length > 0)
-        setCompleted((prev) => (prev.includes(4) ? prev : [...prev, 4]));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEdit, editEventId]);
+  if (!ev) return; // ⛔ wait until event exists
+
+  setEvent({
+    _id: ev._id,
+    id: ev._id || ev.id,
+    title: ev.title || "",
+    description: ev.description || "",
+    date: ev.date || "",
+    tracks: Array.isArray(ev.tracks) ? ev.tracks.map(t => ({ ...t })) : [],
+    sessionChairs: [],                // always safe
+    studentCoordinators: [], // always empty initially
+
+    participants: ev.participants || {},
+  });
+}, [isEdit, editEventId, events]);
+
 
   // main event object (local while creating)
   const [event, setEvent] = useState({
@@ -280,22 +276,17 @@ studentCoordinators: Array.isArray(ev.studentCoordinators)
 const persistEditEvent = async (updatedEvent) => {
   if (!isEdit) return;
   if (!updatedEvent._id) return;
-
-  // 🔒 Only save TRACKS during step 2
   if (activeStep !== 2) return;
 
-  console.log("AUTO SAVE TRACKS ONLY", updatedEvent._id);
-
   await fetch(`${API_BASE}/api/admin/events/${updatedEvent._id}`, {
-  method: "PUT",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({
-    tracks: updatedEvent.tracks,
-    sessionChairs: updatedEvent.sessionChairs,
-    studentCoordinators: updatedEvent.studentCoordinators,
-  }),
-});
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      tracks: updatedEvent.tracks, // ✅ ONLY TRACKS
+    }),
+  });
 };
+
 
 const persistFullEditEvent = async (updatedEvent) => {
   if (!isEdit) return;
@@ -311,7 +302,14 @@ const persistFullEditEvent = async (updatedEvent) => {
       description: updatedEvent.description,
       date: updatedEvent.date,
       tracks: updatedEvent.tracks,
-      sessionChairs: updatedEvent.sessionChairs,
+      sessionChairs: updatedEvent.sessionChairs.map(c => ({
+        _id: c._id || undefined, // 🔥 preserve existing DB id
+        name: c.name,
+        email: c.email,
+        phone: c.phone,
+        type: c.type,
+        trackId: c.trackId,
+      })),
       studentCoordinators: updatedEvent.studentCoordinators,
     }),
   });
@@ -337,6 +335,7 @@ const persistFullEditEvent = async (updatedEvent) => {
 
 
   const addTrack = () => {
+    markDirty()
   if (!tTitle.trim() || !tDesc.trim()) {
     alert("Track title and description are required.");
     return;
@@ -370,6 +369,7 @@ const editTrack = (track) => {
 
 
   const deleteTrack = (id) => {
+    markDirty()
     if (!confirm("Delete track and its participants/chairs?")) return;
     setEvent((ev) => {
   const updated = {
@@ -389,6 +389,7 @@ const editTrack = (track) => {
   };
 
   const updateTrack = () => {
+    markDirty()
   if (!editingTrackId) return;
 
   setEvent((ev) => ({
@@ -413,6 +414,61 @@ const editTrack = (track) => {
   const step2Valid = event.tracks.length > 0;
 
   /* -------------------------- Step 3 (Session Chairs) ---------------------- */
+  useEffect(() => {
+  if (!isEdit || !event._id || activeStep !== 4) return;
+
+  fetch(`${API_BASE}/api/admin/events/${event._id}`)
+    .then(res => res.json())
+    .then(data => {
+      if (data?.event?.studentCoordinators) {
+        setEvent(ev => ({
+          ...ev,
+          studentCoordinators: data.event.studentCoordinators.map(s => {
+  // 🔥 find the matching UI track
+  const matchingTrack = data.event.tracks.find(
+    tr =>
+      String(tr._id) === String(s.trackId) ||
+      String(tr.id) === String(s.trackId)
+  );
+
+  return {
+    ...s,
+    trackId: matchingTrack ? matchingTrack.id : null, // ✅ normalize to "001"
+  };
+}),
+
+        }));
+      }
+    })
+    .catch(err => {
+      console.error("Failed to load student coordinators:", err);
+    });
+}, [isEdit, event._id, activeStep]);
+
+  useEffect(() => {
+  if (!isEdit || !event._id || activeStep !== 3) return;
+
+  fetch(`${API_BASE}/api/admin/session-chairs/${event._id}`)
+    .then(res => res.json())
+    .then(data => {
+      if (Array.isArray(data.chairs)) {
+        setEvent(ev => ({
+          ...ev,
+          sessionChairs: data.chairs.map(ch => ({
+          _id: ch._id,        // DB id
+          id: ch._id,         // keep for UI consistency
+          name: ch.name,
+          email: ch.email,
+          phone: ch.phone,
+          type: ch.type,
+          trackId: ch.trackId,
+          password: "",
+        }))
+        }));
+      }
+    });
+}, [isEdit, event._id, activeStep]);
+
   const [chairForm, setChairForm] = useState({
     id: "",
     name: "",
@@ -463,6 +519,7 @@ const genStudentPassword = (name) => {
   };
 
   const addChair = () => {
+    markDirty()
     const { name, email, phone, type, password, trackId } = chairForm;
     if (!name.trim()) return alert("Name required");
     if (!emailValid(email)) return alert("Valid email required");
@@ -508,6 +565,7 @@ const genStudentPassword = (name) => {
   };
 
   const updateChair = () => {
+    markDirty()
     const { id, name, email, phone, type, password, trackId } = chairForm;
     if (!id) return;
     if (!name.trim()) return alert("Name required");
@@ -547,6 +605,7 @@ const genStudentPassword = (name) => {
   };
 
   const deleteChair = (id) => {
+    markDirty()
     if (!confirm("Delete this chair?")) return;
     setEvent((ev) => ({
       ...ev,
@@ -555,12 +614,18 @@ const genStudentPassword = (name) => {
   };
 
   const addStudentCoordinator = () => {
+    markDirty()
   const { name, email, phone, password, trackId } = studentForm;
 
   if (!name.trim()) return alert("Name required");
   if (!emailValid(email)) return alert("Valid email required");
   if (!phoneValid(phone)) return alert("Valid phone required");
   if (!trackId) return alert("Assign a track");
+  if (!event.tracks.some(tr => tr.id === trackId)) {
+  alert("Invalid track assignment");
+  return;
+}
+
 
   // ❗ one coordinator per track
   const exists = event.studentCoordinators.find(
@@ -605,6 +670,7 @@ const editStudent = (id) => {
 };
 
 const updateStudent = () => {
+  markDirty()
   setEvent((ev) => ({
     ...ev,
     studentCoordinators: ev.studentCoordinators.map((s) =>
@@ -622,6 +688,7 @@ const updateStudent = () => {
 };
 
 const deleteStudent = (id) => {
+  markDirty()
   if (!confirm("Delete student coordinator?")) return;
   setEvent((ev) => ({
     ...ev,
@@ -638,7 +705,9 @@ const deleteStudent = (id) => {
   // validation: each track must have exactly one internal + one external
   const step3Valid = (() => {
     if (event.tracks.length === 0) return false;
-    if (event.sessionChairs.length === 0) return false;
+    if (!Array.isArray(event.sessionChairs) || event.sessionChairs.length === 0)
+    return false;
+
     for (const tr of event.tracks) {
       const chairsForTrack = event.sessionChairs.filter(
         (c) => c.trackId === tr.id
@@ -763,10 +832,13 @@ const deleteStudent = (id) => {
 
 const step4Valid =
   Array.isArray(event.tracks) &&
-  Array.isArray(event.studentCoordinators) &&
+  event.tracks.length > 0 &&
   event.tracks.every((tr) =>
-    event.studentCoordinators.some((s) => s.trackId === tr.id)
+    event.studentCoordinators.some(
+      (s) => String(s.trackId) === String(tr.id)
+    )
   );
+
 
 
 
@@ -835,9 +907,15 @@ const step4Valid =
 
   const saveAndNext = async () => {
   // 🔥 ALWAYS persist when editing
-  if (isEdit) {
+  if (isEdit && activeStep === 4) {
+  setSaving(true);
+  try {
     await persistFullEditEvent(event);
+  } finally {
+    setSaving(false);
   }
+}
+
 
   if (activeStep === 1) {
     if (!step1Valid) return alert("Complete Step 1");
@@ -885,6 +963,15 @@ const step4Valid =
     }
   }, [successMessage]);
 
+  if (isEdit && !event.tracks) {
+  return (
+    <div className="p-6 text-gray-600">
+      Loading event data...
+    </div>
+  );
+}
+
+
   /* ------------------------------- UI Render ----------------------------- */
   return (
     <div className="flex-1 flex">
@@ -926,12 +1013,21 @@ const step4Valid =
             );
           })}
           <div className="mt-4">
-            <Link
-              to="/dashboard"
-              className="text-sm text-gray-600 hover:text-green-700 hover:underline"
-            >
-              ← Back to Dashboard
-            </Link>
+          <button
+  onClick={() => {
+    if (isDirty && !successMessage) {
+      const ok = confirm(
+        "You have unsaved changes. If you leave now, they will be lost. Continue?"
+      );
+      if (!ok) return;
+    }
+    navigate("/dashboard");
+  }}
+  className="text-sm text-gray-600 hover:text-green-700 hover:underline"
+>
+  ← Back to Dashboard
+</button>
+
           </div>
         </div>
       </aside>
@@ -1223,46 +1319,67 @@ const step4Valid =
 
             {event.sessionChairs.length > 0 && (
               <div className="space-y-2">
-                {event.sessionChairs.map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex justify-between items-start border border-green-100 rounded-md p-3 bg-white"
-                  >
-                    <div>
-                      <p className="font-semibold text-green-700">
-                        {c.id} • {c.name}{" "}
-                        <span className="text-sm text-gray-500">
-                          ({c.type})
-                        </span>
-                      </p>
-                      <p className="text-sm text-gray-600">
-                        Email: {c.email} • Phone: {c.phone}
-                      </p>
-                      <p className="text-sm text-gray-500">
-                        Track: {getTrackTitle(c.trackId)}
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-end gap-2">
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => editChair(c.id)}
-                          className="text-sm text-blue-600 hover:underline"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => deleteChair(c.id)}
-                          className="text-sm text-red-600 hover:underline"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                      <span className="text-xs text-green-600">
-                        ✔ Invitation sent on save
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                {event.tracks.map(tr => {
+  const chairs = event.sessionChairs.filter(
+    c => c.trackId === tr.id
+  );
+
+  if (chairs.length === 0) return null;
+
+  return (
+    <div
+      key={tr.id}
+      className="border border-green-200 rounded-lg p-4 mb-4 bg-green-50"
+    >
+      <h3 className="font-semibold text-green-800 mb-2">
+        Track: {tr.title}
+      </h3>
+
+      <div className="space-y-2">
+        {chairs.map(c => (
+          <div
+            key={c.id}
+            className="flex justify-between items-start border rounded-md p-3 bg-white"
+          >
+            <div>
+              <p className="font-semibold">
+                {c.name}
+                <span
+                  className={`ml-2 text-xs px-2 py-0.5 rounded ${
+                    c.type === "Internal"
+                      ? "bg-blue-100 text-blue-700"
+                      : "bg-purple-100 text-purple-700"
+                  }`}
+                >
+                  {c.type}
+                </span>
+              </p>
+              <p className="text-sm text-gray-600">
+                {c.email} • {c.phone}
+              </p>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => editChair(c.id)}
+                className="text-blue-600 text-sm"
+              >
+                Edit
+              </button>
+              <button
+                onClick={() => deleteChair(c.id)}
+                className="text-red-600 text-sm"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+})}
+
               </div>
             )}
           </div>
@@ -1346,37 +1463,57 @@ const step4Valid =
       )}
     </div>
 
-    <div className="mt-6 space-y-2">
-      {event.studentCoordinators.map((s) => (
-        <div
-          key={s.id}
-          className="flex justify-between border p-3 rounded bg-white"
-        >
-          <div>
-            <div className="font-semibold">
-              {s.name} ({getTrackTitle(s.trackId)})
+    <div className="mt-6 space-y-4">
+  {event.tracks.map((tr) => {
+    const coordinator = event.studentCoordinators.find(
+      (s) => String(s.trackId) === String(tr.id)
+    );
+
+    return (
+      <div
+        key={tr.id}
+        className="border border-green-200 rounded-lg p-4 bg-green-50"
+      >
+        <h3 className="font-semibold text-green-800 mb-2">
+          Track: {tr.title}
+        </h3>
+
+        {coordinator ? (
+          <div className="flex justify-between items-start border rounded-md p-3 bg-white">
+            <div>
+              <p className="font-semibold">
+                {coordinator.name}
+              </p>
+              <p className="text-sm text-gray-600">
+                {coordinator.email} • {coordinator.phone}
+              </p>
             </div>
-            <div className="text-sm text-gray-600">
-              {s.email} • {s.phone}
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => editStudent(coordinator.id)}
+                className="text-blue-600 text-sm"
+              >
+                Edit
+              </button>
+              <button
+                onClick={() => deleteStudent(coordinator.id)}
+                className="text-red-600 text-sm"
+              >
+                Delete
+              </button>
             </div>
           </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => editStudent(s.id)}
-              className="text-blue-600 text-sm"
-            >
-              Edit
-            </button>
-            <button
-              onClick={() => deleteStudent(s.id)}
-              className="text-red-600 text-sm"
-            >
-              Delete
-            </button>
+        ) : (
+          <div className="text-sm text-gray-500 italic">
+            No student coordinator assigned for this track
           </div>
-        </div>
-      ))}
-    </div>
+        )}
+      </div>
+    );
+  })}
+</div>
+
   </div>
 )}
 
@@ -1384,22 +1521,28 @@ const step4Valid =
         {/* Fixed Save & Next (bottom-right of viewport) */}
         <div className="fixed bottom-6 right-6 z-40">
         <button
-          onClick={saveAndNext}
-          className={`px-6 py-3 rounded-lg font-semibold shadow-md transition ${
-            (activeStep === 1 && step1Valid) ||
-            (activeStep === 2 && step2Valid) ||
-            (activeStep === 3 && step3Valid) ||
-            (activeStep === 4 && step4Valid)
-              ? "bg-green-600 hover:bg-green-700 text-white"
-              : "bg-gray-300 text-gray-500 cursor-not-allowed"
-          }`}
-        >
-          {activeStep === 4
-            ? isEdit
-              ? "Save Changes"
-              : "Create Event"
-            : "Save & Next"}
-        </button>
+  onClick={saveAndNext}
+  disabled={saving}
+  className={`px-6 py-3 rounded-lg font-semibold shadow-md transition ${
+    saving
+      ? "bg-gray-400 text-white cursor-not-allowed"
+      : (activeStep === 1 && step1Valid) ||
+        (activeStep === 2 && step2Valid) ||
+        (activeStep === 3 && step3Valid) ||
+        (activeStep === 4 && step4Valid)
+      ? "bg-green-600 hover:bg-green-700 text-white"
+      : "bg-gray-300 text-gray-500 cursor-not-allowed"
+  }`}
+>
+  {saving
+    ? "Saving..."
+    : activeStep === 4
+    ? isEdit
+      ? "Save Changes"
+      : "Create Event"
+    : "Save & Next"}
+</button>
+
 
         </div>
 
@@ -1554,6 +1697,7 @@ const [studentCoordinator, setStudentCoordinator] = useState(null);
 const [trackStats, setTrackStats] = useState({});
 const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
+
 useEffect(() => {
   if (!local || !Array.isArray(local.tracks)) return;
   if (selectedTrackId) return;
@@ -1595,39 +1739,85 @@ useEffect(() => {
 
 
 
-  useEffect(() => {
-    const ev = events.find((e) => e._id === id || e.id === id);
-    if (ev) {
-      setLocal({
-        ...ev,
-        participants: ev.participants || {},
-       tracks: ev.tracks || []
+useEffect(() => {
+  let cancelled = false;
 
-      });
-    } else {
-      // Attempt to fetch single event from backend (if the list wasn't complete)
-      (async () => {
-        try {
-          const res = await fetch(
-            `${API_BASE}/api/admin/events/${encodeURIComponent(id)}`
-          );
-          if (res.ok) {
-            const data = await res.json();
-            if (data.success) {
-              setLocal({
-                ...data.event,
-                participants: data.event.participants || {},
-               tracks: ev.tracks || []
+  const loadEvent = async () => {
+    // 1️⃣ First try from already-loaded events list
+    if (Array.isArray(events) && events.length > 0) {
+      const ev = events.find((e) => e._id === id || e.id === id);
 
-              });
-            }
-          }
-        } catch (err) {
-          console.error("Fetching single event failed:", err);
-        }
-      })();
+      if (ev) {
+        if (cancelled) return;
+
+        setLocal({
+          _id: ev._id,
+          id: ev._id || ev.id,
+          title: ev.title || "",
+          description: ev.description || "",
+          date: ev.date || "",
+          tracks: Array.isArray(ev.tracks) ? ev.tracks : [],
+          participants: ev.participants || {},
+          studentCoordinators: Array.isArray(ev.studentCoordinators)
+            ? ev.studentCoordinators.map((s) => ({
+                ...s,
+                trackId:
+                  typeof s.trackId === "object"
+                    ? s.trackId._id || s.trackId.id
+                    : s.trackId,
+              }))
+            : [],
+          sessionChairs: [], // loaded separately if needed
+        });
+
+        return;
+      }
     }
-  }, [events, id]);
+
+    // 2️⃣ Fallback: fetch single event from backend
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/admin/events/${encodeURIComponent(id)}`
+      );
+
+      if (!res.ok) return;
+
+      const data = await res.json();
+
+      if (!data?.event || cancelled) return;
+
+      setLocal({
+        _id: data.event._id,
+        id: data.event._id,
+        title: data.event.title || "",
+        description: data.event.description || "",
+        date: data.event.date || "",
+        tracks: Array.isArray(data.event.tracks)
+          ? data.event.tracks
+          : [],
+        participants: data.event.participants || {},
+        studentCoordinators: Array.isArray(data.event.studentCoordinators)
+          ? data.event.studentCoordinators.map((s) => ({
+              ...s,
+              trackId:
+                typeof s.trackId === "object"
+                  ? s.trackId._id || s.trackId.id
+                  : s.trackId,
+            }))
+          : [],
+        sessionChairs: [],
+      });
+    } catch (err) {
+      console.error("Fetching single event failed:", err);
+    }
+  };
+
+  loadEvent();
+
+  return () => {
+    cancelled = true;
+  };
+}, [events, id]);
 
   useEffect(() => {
   if (!local?._id) return;
@@ -1756,9 +1946,9 @@ const getProgressColor = (assessed, total) => {
 
 
   return (
-    <div className="flex-1 p-6 overflow-auto">
+    <div className="flex-1 p-6 overflow-auto width-full">
       <div className="flex items-start justify-between mb-6">
-        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm w-full">
   <h2 className="text-2xl font-semibold text-gray-800">
     {local.title}
   </h2>

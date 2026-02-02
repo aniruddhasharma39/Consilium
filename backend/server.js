@@ -598,7 +598,62 @@ for (const chair of eventData.sessionChairs || []) {
 }
 
 
-    const incomingChairs = incoming.sessionChairs || [];
+const hasSessionChairUpdate = Array.isArray(incoming.sessionChairs);
+
+if (hasSessionChairUpdate) {
+  const incomingChairs = incoming.sessionChairs;
+
+  const normalizedChairs = incomingChairs.map(c => ({
+    ...c,
+    email: c.email.toLowerCase().trim(),
+  }));
+
+  const dbChairs = await SessionChair.find({ eventId });
+
+  const dbChairMap = new Map(
+    dbChairs.map(c => [`${c.email}-${c.trackId}`, c])
+  );
+
+  const incomingChairKeys = new Set(
+    normalizedChairs.map(c => `${c.email}-${c.trackId}`)
+  );
+
+  // UPSERT
+  for (const c of normalizedChairs) {
+    const key = `${c.email}-${c.trackId}`;
+
+    if (!dbChairMap.has(key)) {
+      await SessionChair.create({
+        name: c.name,
+        email: c.email,
+        phone: c.phone,
+        type: c.type,
+        passwordHash: hashPassword(c.password),
+        trackId: c.trackId,
+        eventId,
+      });
+    } else {
+      await SessionChair.updateOne(
+        { email: c.email, trackId: c.trackId, eventId },
+        {
+          $set: {
+            name: c.name,
+            phone: c.phone,
+            type: c.type,
+          },
+        }
+      );
+    }
+  }
+
+  // DELETE ONLY IF USER SENT DATA
+  for (const db of dbChairs) {
+    const key = `${db.email}-${db.trackId}`;
+    if (!incomingChairKeys.has(key)) {
+      await SessionChair.deleteOne({ _id: db._id });
+    }
+  }
+}
 
     const normalizedChairs = incomingChairs.map(c => ({
       ...c,
@@ -836,7 +891,7 @@ app.put("/api/student/participants/:id", async (req, res) => {
   }
 });
 
-app.put("/api/session/participants/:id/assessment", async (req, res) => {
+app.patch("/api/session/participants/:id/assessment", async (req, res) => {
   try {
     const { assessment } = req.body;
 
@@ -903,22 +958,6 @@ app.put("/api/session/participants/:id/assessment", async (req, res) => {
       message: "Failed to save assessment",
     });
   }
-  const incomingTrackIds = new Set(incoming.tracks.map(t => t.id));
-
-await SessionChair.deleteMany({
-  eventId,
-  trackId: { $nin: [...incomingTrackIds] },
-});
-
-await StudentCoordinator.deleteMany({
-  eventId,
-  trackId: { $nin: [...incomingTrackIds] },
-});
-
-await Participant.deleteMany({
-  eventId,
-  trackId: { $nin: [...incomingTrackIds] },
-});
 });
 
 // ✅ Student Coordinator: Update meeting link for own track
