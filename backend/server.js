@@ -1237,7 +1237,9 @@ if (!track) {
   id: track.id,
   title: track.title,
   description: track.description,
+  meetingLink: track.meetingLink || "",
 },
+
       sessionChairs,
       participants,
     });

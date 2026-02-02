@@ -560,7 +560,8 @@ document.getElementById("profileAvatar").innerText =
     document.getElementById("trackDesc").innerText =
       track.description || "";
       renderSessionChairs();
-      populateMeetingLink(track);
+      await fetchMeetingLink();
+
 
 
 }
@@ -886,6 +887,24 @@ document.getElementById("proofImage").addEventListener("change", (e) => {
       coAuthorsContainer.appendChild(div);
     }
 
+async function fetchMeetingLink() {
+  if (!eventId || !trackId) return;
+
+  try {
+    const res = await fetch(
+      `${API_BASE}/api/event/${eventId}/track/${trackId}/meeting-link`
+    );
+
+    const data = await res.json();
+
+    if (data.success) {
+      document.getElementById("meetingLinkInput").value =
+        data.meetingLink || "";
+    }
+  } catch (err) {
+    console.error("❌ Failed to fetch meeting link", err);
+  }
+}
 
 async function loadParticipants() {
   if (!eventId || !trackId) {
@@ -1223,9 +1242,11 @@ async function renderList(displayData = data) {
         await loadParticipants();     // now fetch participants
       });
       function populateMeetingLink(track) {
-        document.getElementById("meetingLinkInput").value =
-          track.meetingLink || "";
-      }
+  if (track && typeof track.meetingLink === "string") {
+    document.getElementById("meetingLinkInput").value = track.meetingLink;
+  }
+}
+
 
 
     </script>
