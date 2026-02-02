@@ -1382,6 +1382,39 @@ app.get("/api/admin/participants/stats", async (req, res) => {
     });
   }
 });
+app.get("/api/admin/events/:eventId/participants", async (req, res) => {
+  try {
+    const { eventId } = req.params;
+
+    const event = await Event.findById(eventId);
+    if (!event) {
+      return res.json({ success: false, message: "Event not found" });
+    }
+
+    const participants = await Participant.find({
+      eventId: new mongoose.Types.ObjectId(eventId),
+    });
+
+    const trackMap = {};
+    event.tracks.forEach((t) => {
+      trackMap[t.id] = t.title;
+    });
+
+    const enriched = participants.map((p) => ({
+      ...p.toObject(),
+      trackName: trackMap[p.trackId] || "—",
+    }));
+
+    res.json({
+      success: true,
+      participants: enriched,
+      tracks: event.tracks,
+    });
+  } catch (err) {
+    console.error("ADMIN PARTICIPANTS ERROR:", err);
+    res.status(500).json({ success: false });
+  }
+});
 
 
 // ✅ Admin: Get single event by ID
@@ -1488,6 +1521,7 @@ app.get("/api/admin/student-coordinator", async (req, res) => {
     return res.status(500).json({ success: false });
   }
 });
+
 
 // ================= UPDATE TRACK MEETING LINK =================
 app.put(

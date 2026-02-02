@@ -16,6 +16,7 @@ import "./index.css";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import AdminEventParticipants from "./AdminEventParticipants";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000";
 
@@ -170,13 +171,12 @@ function Dashboard({ events, refreshEvents }) {
         >
           View Details
         </Link>
-
-        <Link
-          to={`/edit/${ev._id || ev.id}`}
-          className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-md text-sm font-semibold"
-        >
-          Edit Event
-        </Link>
+<Link
+    to={`/admin/events/${ev._id || ev.id}/participants`}
+    className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-md text-sm font-semibold"
+  >
+    View Participants
+  </Link>
       </div>
     </div>
   </div>
@@ -189,6 +189,12 @@ function Dashboard({ events, refreshEvents }) {
     </main>
   );
 }
+
+
+
+
+
+
 
 /* --------------------------- Create Event Wizard -------------------------- */
 /* This corresponds to the large wizard you previously had. I preserved behavior.
@@ -2105,32 +2111,36 @@ const filteredParticipants = participants
   }
 
   const headers = [
-    "S.No",
-    "Paper ID",
-    "Presenter Name",
-    "Paper Title",
-    "Institute",
-    "Branch",
-    "Mode",
-    "Email",
-    "Phone",
-    "Marks",
-  ];
+  "S.No",
+  "Paper ID",
+  "Presenter Name",
+  "Paper Title",
+  "Track Name",        // ✅ ADD
+  "Institute",
+  "Branch",
+  "Mode",
+  "Email",
+  "Phone",
+  "Marks",
+];
+
 
   const rows = filteredParticipants.map((p, index) => [
-    index + 1,
-    p.paperId,
-    p.presenterName,
-    p.paperTitle,
-    p.institute || "",
-    p.branch || "",
-    p.mode || "",
-    p.email || "",
-    p.phone || "",
-    typeof p.assessment?.total === "number"
-      ? p.assessment.total
-      : "Pending",
-  ]);
+  index + 1,
+  p.paperId,
+  p.presenterName,
+  p.paperTitle,
+  track.title,                 // ✅ ADD
+  p.institute || "",
+  p.branch || "",
+  p.mode || "",
+  p.email || "",
+  p.phone || "",
+  typeof p.assessment?.total === "number"
+    ? p.assessment.total
+    : "Pending",
+]);
+
 
   const csvContent =
     [headers, ...rows]
@@ -2166,22 +2176,24 @@ const exportParticipantsXLSX = () => {
   }
 
   const rows = filteredParticipants.map((p, index) => ({
-    "S.No": index + 1,
-    "Paper ID": p.paperId,
-    "Paper Title": p.paperTitle,
-    "Presenter Name": p.presenterName,
-    "Email": p.email,
-    "Phone": p.phone,
-    "Institute": p.institute,
-    "Branch": p.branch,
-    "Mode": p.mode,
-    "Marks": p.assessment?.total ?? "Pending",
-    "Remarks": p.assessment?.remarks ?? "",
-    "Submission Link": p.submissionLink ?? "",
-    "Co-Authors": p.coAuthors?.map(
-      (c) => `${c.name} (${c.email})`
-    ).join("; "),
-  }));
+  "S.No": index + 1,
+  "Paper ID": p.paperId,
+  "Paper Title": p.paperTitle,
+  "Track Name": track.title,    // ✅ ADD
+  "Presenter Name": p.presenterName,
+  "Email": p.email,
+  "Phone": p.phone,
+  "Institute": p.institute,
+  "Branch": p.branch,
+  "Mode": p.mode,
+  "Marks": p.assessment?.total ?? "Pending",
+  "Remarks": p.assessment?.remarks ?? "",
+  "Submission Link": p.submissionLink ?? "",
+  "Co-Authors": p.coAuthors?.map(
+    (c) => `${c.name} (${c.email})`
+  ).join("; "),
+}));
+
 
   const worksheet = XLSX.utils.json_to_sheet(rows);
 
@@ -2280,9 +2292,10 @@ const exportParticipantsPDF = () => {
   doc.text("Student Coordinator:", 14, y);
   doc.setFont("helvetica", "normal");
 
-  const scText = `${studentCoordinator.name}, ${studentCoordinator.email}, ${studentCoordinator.phone}`;
-  doc.text(scText, 60, y, { maxWidth: 130 });
-  y += 8;
+  const scText = studentCoordinator
+  ? `${studentCoordinator.name}, ${studentCoordinator.email}, ${studentCoordinator.phone}`
+  : "Not Assigned";
+
 
   // Track-scoped Session Chairs (IMPORTANT FIX)
   const trackSessionChairs = sessionChairs.filter(
@@ -4414,6 +4427,11 @@ function ProtectedRoutes({ allowedRoles }) {
     <Route path="/create" element={<CreateEvent onEventSaved={(ev) => setEvents((prev) => [ev, ...prev])} events={events} setEvents={setEvents} />} />
     <Route path="/event/:id" element={<EventDetails events={events} setEvents={setEvents} />} />
     <Route path="/edit/:id" element={<EditEventWrapper events={events} setEvents={setEvents} />} />
+    <Route
+  path="/admin/events/:eventId/participants"
+  element={<AdminEventParticipants />}
+/>
+
   </Route>
 
   {/* SESSION CHAIR */}
