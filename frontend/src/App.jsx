@@ -2877,7 +2877,7 @@ const exportParticipantsPDF = () => {
     <h4 className="text-lg font-semibold text-green-700 mb-2">
       Assessment Breakdown
     </h4>
-{selectedParticipant.assessment?.criteria?.length === 5 ? (
+	{
       <table className="w-full border text-sm">
         <thead className="bg-green-100">
           <tr>
@@ -2902,11 +2902,7 @@ const exportParticipantsPDF = () => {
           </tr>
         </tbody>
       </table>
-    ) : (
-      <div className="text-sm text-gray-500 italic">
-        Assessment not completed yet.
-      </div>
-    )}
+    }
     </div>
 </div>
 <div className="px-6 py-3 border-t flex justify-end">
