@@ -1016,11 +1016,10 @@ async function renderList(displayData = data) {
     const hasProof = !!proof;
 
     // Proof control (NO NAME CHANGE)
-    const proofBlock = `
-    <div class="w-full md:w-[170px] min-h-[56px]
-            flex flex-col justify-between
-            rounded-lg border bg-white px-2 py-1">
-
+   const proofBlock = `
+  <div class="w-full md:w-[160px]
+              rounded-lg border bg-white
+              px-2 py-2 space-y-1">
 
     <!-- Status -->
     <div class="text-[11px] font-semibold ${
@@ -1029,43 +1028,48 @@ async function renderList(displayData = data) {
       ${hasProof ? "✔ Proof Uploaded" : "⏳ Proof Pending"}
     </div>
 
-    <!-- Actions -->
-    <div class="flex gap-1">
-      ${
-        hasProof
-          ? `
-            <button
-              onclick="viewProof('${proof.url}')"
-              class="flex-1 px-1 py-0.5 rounded bg-green-100
-                     text-green-700 text-[11px] font-semibold
-                     hover:bg-green-200 transition"
-            >
-              View
-            </button>
+    <!-- Upload / Re-upload -->
+    <button
+      onclick="openProofModal(${i})"
+      class="w-full px-2 py-1 rounded
+             bg-purple-100 text-purple-700
+             text-[11px] font-semibold
+             hover:bg-purple-200 transition"
+    >
+      ${hasProof ? "Re-upload" : "Upload"}
+    </button>
 
-            <button
-              onclick="downloadProof('${proof.url}', '${obj.paperId}')"
-              class="flex-1 px-1 py-0.5 rounded bg-green-50
-                     text-green-700 text-[11px] font-semibold
-                     hover:bg-green-100 transition"
-            >
-              Download
-            </button>
-          `
-          : `
-            <button
-              onclick="openProofModal(${i})"
-              class="w-full px-1 py-0.5 rounded bg-purple-100
-                     text-purple-700 text-[11px] font-semibold
-                     hover:bg-purple-200 transition"
-            >
-              Upload
-            </button>
-          `
-      }
-    </div>
+    ${
+      hasProof
+        ? `
+        <div class="grid grid-cols-2 gap-1">
+          <button
+            onclick="viewProof('${proof.url}')"
+            class="px-1 py-0.5 rounded
+                   bg-green-100 text-green-700
+                   text-[11px] font-semibold
+                   hover:bg-green-200 transition"
+          >
+            View
+          </button>
+
+          <button
+            onclick="downloadProof('${proof.url}', '${obj.paperId}')"
+            class="px-1 py-0.5 rounded
+                   bg-green-50 text-green-700
+                   text-[11px] font-semibold
+                   hover:bg-green-100 transition"
+          >
+            Download
+          </button>
+        </div>
+        `
+        : ""
+    }
   </div>
 `;
+
+
 
 
     const card = document.createElement("div");

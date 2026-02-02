@@ -129,12 +129,45 @@ app.get("/api/proof/:participantId", async (req, res) => {
     participantId: req.params.participantId,
   });
 
-  if (!proof) return res.status(404).json({});
+ if (!proof) {
+  return res.json({
+    success: false,
+    exists: false,
+  });
+}
+
+res.json({
+  success: true,
+  exists: true,
+  url: proof.url,
+});
+
 
   res.json({
     success: true,
     url: proof.url,
   });
+});
+app.delete("/api/proof/:participantId", async (req, res) => {
+  try {
+    const proof = await Proof.findOneAndDelete({
+      participantId: req.params.participantId,
+    });
+
+    if (!proof) {
+      return res.json({ success: true });
+    }
+
+    // OPTIONAL but recommended:
+    // delete from Cloudinary as well
+    const publicId = `CARE/${proof.eventId}/${proof.trackId}/${proof.paperId}`;
+    await cloudinary.v2.uploader.destroy(publicId);
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Delete failed" });
+  }
 });
 
 /* ================== SERVER ================== */
