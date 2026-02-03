@@ -354,6 +354,5 @@ const handleOtpChange = async (e, index) => {
 
       </div>
     </div>
-    </div>
   );
 }
