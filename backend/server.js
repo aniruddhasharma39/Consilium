@@ -227,6 +227,9 @@ const generateOTP = () =>
 
 
 /* ------------------------------- Routes -------------------------------- */
+app.get("/favicon.ico", (_req, res) => {
+  res.status(204).end(); // No Content
+});
 
 /* 1️⃣ Admin: Create Event */
 app.post("/api/admin/events", async (req, res) => {
