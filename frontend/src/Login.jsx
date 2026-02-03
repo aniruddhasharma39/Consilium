@@ -14,6 +14,7 @@ export default function Login() {
   const [otpVerified, setOtpVerified] = useState(false);
   const [otpLoading, setOtpLoading] = useState(false);
 const [showPassword, setShowPassword] = useState(false);
+const [error, setError] = useState("");
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
 const API_BASE = import.meta.env.VITE_API_BASE;
@@ -186,6 +187,7 @@ const handleOtpChange = async (e, index) => {
           <p className="text-gray-600 font-medium">
             Conference Assessment and Review Engine
           </p>
+          
         </div>
 
         {/* Login Form */}
@@ -263,42 +265,65 @@ const handleOtpChange = async (e, index) => {
 
     {mode === "otp" && (
       <>
-        {/* SEND OTP BUTTON */}
-        <button
-  type="button"
-  onClick={sendOtp}
-  disabled={otpLoading}
-  className={`w-full py-3 rounded-lg font-bold text-white transition flex items-center justify-center gap-2 ${
-    otpLoading
-      ? "bg-green-400 cursor-not-allowed"
-      : "bg-green-600 hover:bg-green-700"
-  }`}
->
-  {otpLoading ? (
-    <>
-      <span className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full" />
-      Sending OTP...
-    </>
-  ) : (
-    "Send OTP"
-  )}
-</button>
+       {/* OTP INSTRUCTION */}
+    <div className="text-center mt-4 mb-2">
+      <p className="text-sm text-gray-600">
+        Enter the 4-digit OTP sent to
+      </p>
+      <p className="font-semibold text-green-700 break-all">
+        {email}
+      </p>
+    </div>
 
+    {/* SEND OTP BUTTON */}
+    <button
+      type="button"
+      onClick={sendOtp}
+      disabled={otpLoading}
+      className={`w-full py-3 rounded-lg font-bold text-white transition flex items-center justify-center gap-2 ${
+        otpLoading
+          ? "bg-green-400 cursor-not-allowed"
+          : "bg-green-600 hover:bg-green-700"
+      }`}
+    >
+      {otpLoading ? (
+        <>
+          <span className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full" />
+          Sending OTP...
+        </>
+      ) : (
+        "Send OTP"
+      )}
+    </button>
 
-        {/* OTP INPUTS — SAME CARD, NO SIZE CHANGE */}
-        <div className="flex justify-between gap-3 mt-6">
-          {otp.map((digit, i) => (
-            <input
-              key={i}
-              maxLength={1}
-              value={digit}
-              onChange={(e) => handleOtpChange(e, i)}
-              className={`w-14 h-14 text-center text-xl font-semibold rounded-lg border-2 transition-all
-                ${otpVerified ? "border-green-500" : "border-gray-300"}
-              `}
-            />
-          ))}
-        </div>
+           {/* OTP INPUTS — SAME CARD, NO SIZE CHANGE */}
+    <div className="flex justify-between gap-3 mt-6">
+      {otp.map((digit, i) => (
+        <input
+          key={i}
+          maxLength={1}
+          value={digit}
+          onChange={(e) => handleOtpChange(e, i)}
+          className={`w-14 h-14 text-center text-xl font-semibold rounded-lg border-2 transition-all
+            ${otpVerified ? "border-green-500" : "border-gray-300"}
+          `}
+        />
+      ))}
+    </div>
+
+    {/* BACK TO PASSWORD LOGIN */}
+    <button
+      type="button"
+      onClick={() => {
+        setMode("password");
+        setOtp(["", "", "", ""]);
+        setError("");
+      }}
+      className="mt-4 text-sm text-gray-600 hover:text-green-600 underline"
+    >
+      Back to password login
+    </button>
+
       </>
     )}
 
