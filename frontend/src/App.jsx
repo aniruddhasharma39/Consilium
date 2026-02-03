@@ -3248,8 +3248,9 @@ function TrackCard({
 
 
   const totalAssessed = participants.filter(
-    (p) => p.assessment && p.assessment._saved === true
-  ).length;
+  (p) => typeof p.assessment?.total === "number"
+).length;
+
 
   const progressPercent =
     totalSubs > 0 ? Math.round((totalAssessed / totalSubs) * 100) : 0;
@@ -3410,9 +3411,7 @@ function TrackCard({
             ) : (
               participants.map((p, idx) => {
                 const isAssessed =
-                  p.assessment &&
-                  typeof p.assessment.total === "number" &&
-                  p.assessment._saved === true;
+  typeof p.assessment?.total === "number";
 
                 return (
                   <div
@@ -4129,31 +4128,16 @@ function SessionChairConsole() {
   const [assessmentIndex, setAssessmentIndex] = useState(0);
   const [error, setError] = useState(null);
   const [showSummary, setShowSummary] = useState(false);
-  const normalizeParticipants = (list) =>
+ const normalizeParticipants = (list) =>
   list.map((p) => ({
-    _id: p._id,
-
-    // presenter
-    presenterName: p.presenterName,
-    email: p.email,
-    phone: p.phone || null,
-    institute: p.institute,
-    branch: p.branch,
-
-    // paper
-    participantId: p.paperId,
-    paperTitle: p.paperTitle,
-    mode: p.mode,
-    submissionLink: p.submissionLink || null,
-
-    // team
-    coAuthors: Array.isArray(p.coAuthors) ? p.coAuthors : [],
-
-    // assessment
-    present: true,
-    assessment: {
-      ...(p.assessment || {}),
-      _saved: typeof p.assessment?.total === "number",
+    ...p,
+    _id: p._id,                 // Mongo ID (ONLY identity)
+    paperId: p.paperId,         // display only
+    assessment: p.assessment ?? {
+      criteria: [],
+      total: null,
+      notes: "",
+      mode: "criteria",
     },
   }));
 
@@ -4325,10 +4309,11 @@ const saveAssessmentAndProceed = async (idx, assessmentObj) => {
   }
 
   const result = await persistParticipants({
-    participantId: participants[idx]._id,
-    present: assessmentObj.present,
-    assessment: assessmentObj.assessment,
-  });
+  participantId: participants[idx]._id, // Mongo _id ONLY
+  present: assessmentObj.present,
+  assessment: assessmentObj.assessment,
+});
+
 
   if (result?.locked) {
     alert("Assessment is locked by admin.");
@@ -4337,19 +4322,20 @@ const saveAssessmentAndProceed = async (idx, assessmentObj) => {
 
   if (result?.success) {
     setParticipants((prev) =>
-      prev.map((p, i) =>
-        i === idx
-          ? {
-              ...p,
-              present: assessmentObj.present,
-              assessment: {
-                ...assessmentObj.assessment,
-                _saved: true,
-              },
-            }
-          : p
-      )
-    );
+  prev.map((p, i) =>
+    i === idx
+      ? {
+          ...p,
+          present: assessmentObj.present,
+          assessment: {
+            ...p.assessment,
+            ...assessmentObj.assessment,
+          },
+        }
+      : p
+  )
+);
+
   }
 };
 
