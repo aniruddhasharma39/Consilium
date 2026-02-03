@@ -1,17 +1,22 @@
-// mailer.js
-import { Resend } from "resend";
+import SibApiV3Sdk from "sib-api-v3-sdk";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const client = SibApiV3Sdk.ApiClient.instance;
+client.authentications["api-key"].apiKey =
+  process.env.BREVO_API_KEY;
 
+const emailApi = new SibApiV3Sdk.TransactionalEmailsApi();
+
+/**
+ * Universal mail sender (NO SMTP, NO DNS)
+ */
 export async function sendMail({ to, subject, html }) {
-  if (!process.env.RESEND_API_KEY) {
-    throw new Error("RESEND_API_KEY missing");
-  }
-
-  return resend.emails.send({
-    from: `CARE System <${process.env.MAIL_FROM}>`,
-    to,
+  return emailApi.sendTransacEmail({
+    sender: {
+      name: "CARE System",
+      email: "care.system@gmail.com", // ✅ verify this email in Brevo
+    },
+    to: [{ email: to }],
     subject,
-    html,
+    htmlContent: html,
   });
 }
