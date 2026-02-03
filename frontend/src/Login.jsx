@@ -179,40 +179,30 @@ const handleOtpChange = async (e, index) => {
       <div className="w-full max-w-xl bg-white/90 backdrop-blur-md border border-green-200 rounded-2xl shadow-xl p-10">
         {/* Logo */}
         <div className="text-center mb-8">
-          {/* RAMSITA LOGO */}
-<img
-  src={ramsitaLogo}
-  alt="RAMSITA 2026"
-  className="mx-auto w-32 h-32 mb-4"
-/>
+          {/* RAMSITA HEADER */}
+<div className="mb-10">
+  {/* TOP ROW: LOGO LEFT, TITLE RIGHT */}
+  <div className="flex items-center justify-between">
+    {/* LEFT: LOGO */}
+    <img
+      src={ramsitaLogo}
+      alt="RAMSITA 2026"
+      className="w-20 h-20 object-contain"
+    />
 
-{/* CONFERENCE TITLE */}
-<h1 className="text-2xl font-bold text-gray-800">
-  RAMSITA – 2026
-</h1>
+    {/* RIGHT: TITLE */}
+    <h1 className="text-2xl font-bold text-gray-800 text-right">
+      RAMSITA – 2026
+    </h1>
+  </div>
 
-<p className="text-sm font-semibold text-gray-600 mt-1">
-  2nd International Conference
-</p>
+  {/* BOTTOM ROW: FULL FORM CENTERED */}
+  <p className="mt-6 text-center text-sm text-gray-600 leading-relaxed max-w-3xl mx-auto">
+    Recent Advancement and Modernization in Sustainable Intelligent
+    Technologies & Applications
+  </p>
+</div>
 
-{/* FULL FORM */}
-<p className="text-sm text-gray-600 mt-3 leading-relaxed">
-  Recent Advancement and Modernization in Sustainable Intelligent
-  Technologies & Applications
-</p>
-
-{/* ORGANIZER */}
-<p className="text-xs text-gray-500 mt-3">
-  Acropolis Institute of Technology and Research, Indore, MP, India
-</p>
-
-{/* DATES */}
-<p className="text-xs font-medium text-gray-500 mt-1">
-  February 06–07, 2026
-</p>
-
-          
-        </div>
 
         {/* Login Form */}
         <form onSubmit={handleLogin} className="space-y-6">
