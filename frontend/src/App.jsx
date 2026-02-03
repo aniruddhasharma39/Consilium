@@ -274,7 +274,15 @@ useEffect(() => {
     title: ev.title || "",
     description: ev.description || "",
     date: ev.date || "",
-    tracks: Array.isArray(ev.tracks) ? ev.tracks.map(t => ({ ...t })) : [],
+    tracks: Array.isArray(ev.tracks)
+    ? ev.tracks.map((t, idx) => ({
+        _id: t._id,
+        id: t.id || String(idx + 1).padStart(3, "0"), // 🔥 ENSURE UI ID
+        title: t.title,
+        description: t.description,
+      }))
+    : [],
+
     sessionChairs: [],            // will be loaded at step 3
     studentCoordinators: [],      // will be loaded at step 4
     participants: ev.participants || {},
@@ -451,29 +459,25 @@ useEffect(() => {
       setEvent(ev => ({
         ...ev,
         studentCoordinators: data.event.studentCoordinators.map(sc => {
-          // 🔁 Normalize Mongo trackId → UI track id (e.g. "001")
-          const uiTrack = data.event.tracks.find(
-            tr =>
-              String(tr._id) === String(sc.trackId) ||
-              String(tr.id) === String(sc.trackId)
+          const uiTrack = ev.tracks.find(
+            tr => String(tr._id) === String(sc.trackId)
           );
 
           return {
-            _id: sc._id,        // DB id (important)
-            id: sc._id,         // used by edit/delete buttons
+            _id: sc._id,
+            id: sc._id,
             name: sc.name,
             email: sc.email,
             phone: sc.phone,
-            password: "",       // never expose real password
-            trackId: uiTrack ? uiTrack.id : null,
+            password: "",
+            trackId: uiTrack ? uiTrack.id : null, // ✅ now valid
           };
         }),
       }));
-    })
-    .catch(err => {
-      console.error("Failed to load student coordinators:", err);
     });
 }, [isEdit, event._id, activeStep]);
+
+
 
   useEffect(() => {
   if (!isEdit || !event._id || activeStep !== 3) return;
