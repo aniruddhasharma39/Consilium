@@ -2,10 +2,11 @@
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
-import nodemailer from "nodemailer";
 import dotenv from "dotenv";
 import crypto from "crypto";
 import proofRoutes from "./proof.routes.js";
+import { sendMail } from "./mailer.js";
+
 
 dotenv.config();
 
@@ -25,31 +26,20 @@ app.use("/api/proof", proofRoutes);
 
 app.use(express.urlencoded({ extended: true }));
 
-const mailTransporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 587,          // ⬅️ CHANGE
-  secure: false,      // ⬅️ CHANGE (must be false for 587)
-  auth: {
-    user: process.env.MAIL_USER,
-    pass: process.env.MAIL_PASS, // Gmail APP PASSWORD
-  },
-  tls: {
-    rejectUnauthorized: false,   // ⬅️ IMPORTANT for Railway
-  },
-  connectionTimeout: 10000,      // ⬅️ reduce hang time
-});
 
-mailTransporter.verify((err, success) => {
-  if (err) {
-    console.error("❌ MAIL TRANSPORT ERROR:", err);
-  } else {
-    console.log("✅ Mail transporter ready");
+app.get("/api/test-mail", async (_req, res) => {
+  try {
+    await sendMail({
+      to: "care.system@gmail.com",
+      subject: "CARE Brevo Test",
+      html: "<p>Brevo mail working 🎉</p>",
+    });
+    res.json({ success: true });
+  } catch (err) {
+    console.error("BREVO ERROR:", err);
+    res.status(500).json({ success: false, error: err.message });
   }
 });
-
-
-
-app.use(express.json({ limit: "25mb" }));
 
 
 
@@ -320,7 +310,7 @@ for (const chair of eventData.sessionChairs || []) {
 
   try {
     console.log("📨 Attempting to send mail...");
-    await mailTransporter.sendMail({
+    await sendMail({
       from: `"CARE System" <${process.env.MAIL_USER}>`,
       to: email,
       subject: "CARE – Session Chair Invitation",
@@ -356,7 +346,7 @@ for (const chair of eventData.sessionChairs || []) {
   // ✅ MOVE MAIL SENDING HERE
   
 
-  await transporter.sendMail({
+  await sendMail({
     from: `"CARE System" <${process.env.MAIL_USER}>`,
     to: sc.email,
     subject: "CARE Student Coordinator Access",
@@ -471,7 +461,7 @@ console.log("MAIL_USER =", process.env.MAIL_USER);
   otpStore.set(email, { otp, expiresAt });
   try {
 
-  await mailTransporter.sendMail({
+  await sendMail({
     from: `"CARE Support" <${process.env.MAIL_USER}>`,
     to: email,
     subject: "CARE Login OTP",
@@ -496,7 +486,7 @@ console.log("MAIL_USER =", process.env.MAIL_USER);
   app.get("/api/test-mail", async (_req, res) => {
   try {
 
-    await mailTransporter.sendMail({
+    await sendMail({
       to: process.env.MAIL_USER,
       from: process.env.MAIL_USER,
       subject: "CARE Mail Test",
@@ -635,7 +625,7 @@ for (const chair of eventData.sessionChairs || []) {
 
   try {
 
-    await transporter.sendMail({
+    await sendMail({
       from: `"CARE System" <${process.env.MAIL_USER}>`,
       to: email,
       subject: "CARE – Session Chair Invitation",
@@ -1792,7 +1782,7 @@ app.post(
       await chair.save();
 
       // 📧 send mail
-      await transporter.sendMail({
+      await sendMail({
   from: `"CARE System" <${process.env.MAIL_USER}>`,
   to: chair.email,
   subject: "CARE – Session Chair Invitation",
