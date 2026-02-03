@@ -1893,12 +1893,6 @@ app.post(
     }
   }
 );
-
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-});
 app.use((err, req, res, next) => {
   console.error("🔥 UNHANDLED ERROR:", err);
   res.status(500).json({
@@ -1907,5 +1901,10 @@ app.use((err, req, res, next) => {
   });
 });
 
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT}`);
+});
+
 /* ------------------------------- Server Start --------------------------- */
-export default app;
