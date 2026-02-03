@@ -14,6 +14,8 @@ export default function AdminEventParticipants() {
   const [participants, setParticipants] = useState([]);
   const [tracks, setTracks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [topNPerTrack, setTopNPerTrack] = useState(0);
+
 
   // filters
   const [selectedTrack, setSelectedTrack] = useState("ALL");
@@ -55,6 +57,34 @@ const [showFilters, setShowFilters] = useState(false);
       .finally(() => setLoading(false));
   }, [eventId]);
 
+  const getTopNPerTrack = (list, n) => {
+  if (!n || n <= 0) return list;
+
+  const trackMap = {};
+
+  // group by track
+  list.forEach((p) => {
+    const marks = p.assessment?.total;
+    if (typeof marks !== "number") return; // skip pending
+
+    const key = p.trackId || p.trackName;
+    if (!trackMap[key]) trackMap[key] = [];
+    trackMap[key].push(p);
+  });
+
+  // sort each track & pick top N
+  let result = [];
+  Object.values(trackMap).forEach((arr) => {
+    const sorted = [...arr].sort(
+      (a, b) => b.assessment.total - a.assessment.total
+    );
+    result.push(...sorted.slice(0, n));
+  });
+
+  return result;
+};
+
+
 const filteredParticipants = participants
   .filter((p) => {
     // 🟢 Track filter
@@ -89,28 +119,31 @@ const filteredParticipants = participants
       modeMatch &&
       marksMatch
     );
-  })
-  .sort((a, b) => {
-    if (!sortBy) return 0;
+  }).sort((a, b) => {
+  if (!sortBy) return 0;
 
-    let valA, valB;
+  let valA, valB;
 
-    if (sortBy === "paperId") {
-      valA = a.paperId;
-      valB = b.paperId;
-    }
+  if (sortBy === "paperId") {
+    valA = a.paperId;
+    valB = b.paperId;
+  }
 
-    if (sortBy === "marks") {
-      valA = a.assessment?.total ?? -1;
-      valB = b.assessment?.total ?? -1;
-    }
+  if (sortBy === "marks") {
+    valA = a.assessment?.total ?? -1;
+    valB = b.assessment?.total ?? -1;
+  }
 
-    if (sortOrder === "asc") {
-      return valA > valB ? 1 : -1;
-    }
-    return valA < valB ? 1 : -1;
-  })
-  .slice(0, topLimit > 0 ? topLimit : participants.length);
+  return sortOrder === "asc"
+    ? valA > valB ? 1 : -1
+    : valA < valB ? 1 : -1;
+});
+
+const finalParticipants = getTopNPerTrack(
+  filteredParticipants,
+  topNPerTrack
+);
+
 
 
 const exportData = () =>
@@ -482,6 +515,16 @@ const exportParticipantsPDF = () => {
           onChange={(e) => setFilterInstitute(e.target.value)}
           className="border rounded-lg px-3 py-1.5 text-sm"
         />
+
+        <input
+          type="number"
+          min={0}
+          placeholder="Top N per track"
+          value={topNPerTrack}
+          onChange={(e) => setTopNPerTrack(Number(e.target.value))}
+          className="border rounded-lg px-3 py-1.5 text-sm w-36"
+        />
+
 
         <input
           type="text"
