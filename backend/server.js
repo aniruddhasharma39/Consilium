@@ -981,12 +981,11 @@ app.put("/api/student/participants/:id", async (req, res) => {
       message: "Failed to update participant",
     });
   }
-});
-
-app.patch("/api/session/participants/:id/assessment", async (req, res) => {
+});app.patch("/api/session/participants/:id/assessment", async (req, res) => {
   try {
     const { assessment } = req.body;
 
+    // 1️⃣ Load participant
     const participant = await Participant.findById(req.params.id);
     if (!participant) {
       return res.status(404).json({
@@ -995,7 +994,7 @@ app.patch("/api/session/participants/:id/assessment", async (req, res) => {
       });
     }
 
-    // 🔒 FETCH EVENT + TRACK
+    // 2️⃣ Load event + track
     const event = await Event.findById(participant.eventId);
     if (!event) {
       return res.status(404).json({
@@ -1015,7 +1014,7 @@ app.patch("/api/session/participants/:id/assessment", async (req, res) => {
       });
     }
 
-    // 🚫 BLOCK IF LOCKED
+    // 3️⃣ Block if locked
     if (track.assessmentLocked) {
       return res.status(403).json({
         success: false,
@@ -1023,28 +1022,45 @@ app.patch("/api/session/participants/:id/assessment", async (req, res) => {
       });
     }
 
-    // ✅ SAVE ALLOWED
-    const updated = await Participant.findByIdAndUpdate(
-      req.params.id,
-      {
-        $set: {
-          "assessment.criteria": assessment.criteria || [],
-          "assessment.total": assessment.total,
-          "assessment.notes": assessment.notes || "",
-          "assessment.mode": assessment.mode || "criteria",
-          "assessment.evaluatedBy": req.body.evaluatedBy || "sessionChair",
-          status: "EVALUATED",
-        },
-      },
-      { new: true }
-    );
+    // 4️⃣ SAFE MERGE (🔥 THIS IS THE FIX 🔥)
+    const existing = participant.assessment || {};
 
+    const mergedAssessment = {
+      criteria: Array.isArray(assessment?.criteria)
+        ? assessment.criteria
+        : existing.criteria || [],
+
+      total:
+        typeof assessment?.total === "number"
+          ? assessment.total
+          : existing.total,
+
+      notes:
+        typeof assessment?.notes === "string"
+          ? assessment.notes
+          : existing.notes || "",
+
+      mode: assessment?.mode || existing.mode || "criteria",
+
+      evaluatedBy:
+        req.body.evaluatedBy || existing.evaluatedBy || "sessionChair",
+
+      evaluatedAt: new Date(),
+    };
+
+    // 5️⃣ Save
+    participant.assessment = mergedAssessment;
+    participant.status = "EVALUATED";
+
+    await participant.save();
+
+    // 6️⃣ Return BACKEND truth
     res.json({
       success: true,
-      participant: updated,
+      participant,
     });
   } catch (err) {
-    console.error("ASSESSMENT SAVE ERROR:", err);
+    console.error("❌ ASSESSMENT SAVE ERROR:", err);
     res.status(500).json({
       success: false,
       message: "Failed to save assessment",
