@@ -283,6 +283,8 @@ function CreateEvent({
     studentCoordinators: [], // {id,name,email,phone,trackId,password}
   });
 
+  
+
   const [successMessage, setSuccessMessage] = useState("");
   // 🔥 Auto-save helper for EDIT mode (prevents data loss on refresh)
 const persistEditEvent = async (updatedEvent) => {
@@ -4173,7 +4175,7 @@ function SessionChairConsole() {
     const load = async () => {
       try {
         const res = await fetch(
-          `http://localhost:5000/api/session/${encodeURIComponent(storedEmail)}`
+          `${API_BASE}/api/session/${encodeURIComponent(storedEmail)}`
         );
         const data = await res.json();
 
@@ -4186,7 +4188,7 @@ function SessionChairConsole() {
         setTrack(data.track || {});
 
         const pRes = await fetch(
-          `http://localhost:5000/api/student/participants?eventId=${data.chair.eventId}&trackId=${data.chair.trackId}`
+          `${API_BASE}/api/student/participants?eventId=${data.chair.eventId}&trackId=${data.chair.trackId}`
         );
 
         const pData = await pRes.json();
