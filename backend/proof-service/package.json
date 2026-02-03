@@ -1,6 +1,7 @@
 {
   "name": "care-proof-service",
   "version": "1.0.0",
+  "type": "module",
   "description": "Proof upload service for CARE (standalone)",
   "main": "proof-server.js",
   "scripts": {
