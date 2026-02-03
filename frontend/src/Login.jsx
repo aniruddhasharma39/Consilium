@@ -202,7 +202,7 @@ const handleOtpChange = async (e, index) => {
     Technologies & Applications
   </p>
 </div>
-
+        </div>
 
         {/* Login Form */}
         <form onSubmit={handleLogin} className="space-y-6">
