@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>CARE – Student Console</title>
+    <title>RAMSITA 2026 – Student Console</title>
+
     <script src="https://cdn.tailwindcss.com"></script>
   </head>
 
@@ -13,18 +14,34 @@
     <header
       class="w-full bg-white/70 backdrop-blur-md border-b border-green-200 shadow-sm"
     >
-      <div class="flex items-center justify-between px-6 h-20">
-        <div class="flex items-center gap-3">
-          <h1 class="text-3xl font-extrabold select-none">
-            <span class="text-green-700">C</span>
-            <span class="text-green-600">A</span>
-            <span class="text-green-500">R</span>
-            <span class="text-green-400">E</span>
-          </h1>
-          <span class="text-sm text-gray-600">
-            Conference Assessment and Review Engine
-          </span>
-        </div>
+      <div class="flex items-center justify-between px-4 md:px-6 py-3 md:h-20">
+
+        <div class="flex items-center gap-3 min-w-0">
+  <!-- LOGO -->
+  <img
+    src="/assets/ramsita-logo.png"
+    alt="RAMSITA 2026 Logo"
+    class="w-12 h-12 object-contain shrink-0"
+  />
+
+  <!-- TITLE + FULL FORM -->
+  <div class="flex flex-col min-w-0">
+    <h1
+      class="text-xl md:text-3xl font-extrabold text-green-700 leading-tight truncate"
+    >
+      RAMSITA 2026
+    </h1>
+
+    <span
+      class="text-xs md:text-sm text-gray-600 leading-snug
+             line-clamp-2 md:line-clamp-none"
+    >
+      Recent Advancement and Modernization in Sustainable Intelligent
+      Technologies &amp; Applications
+    </span>
+  </div>
+</div>
+
         <div class="relative">
           <div
   onclick="toggleProfileMenu()"
