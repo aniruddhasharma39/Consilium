@@ -1760,12 +1760,13 @@ app.get(
 );
 
 
+
 app.post(
   "/api/admin/session-chairs/:id/resend-invite",
   async (req, res) => {
     try {
       const chairId = req.params.id;
-      
+
       const chair = await SessionChair.findById(chairId);
       if (!chair) {
         return res.status(404).json({
@@ -1773,105 +1774,91 @@ app.post(
           message: "Session chair not found",
         });
       }
+
       const event = await Event.findById(chair.eventId);
       const eventTitle = event ? event.title : "CARE Event";
-      // 🔐 generate NEW temporary password
-      const tempPassword = Math.random().toString(36).slice(-8);
 
+      // ✅ SIMPLE TEMP PASSWORD: name + 123
+      const tempPassword = generateSimplePassword(chair.name);
+
+      // 🔐 hash & save
       chair.passwordHash = hashPassword(tempPassword);
       await chair.save();
 
       // 📧 send mail
       await sendMail({
-  from: `"CARE System" <${process.env.MAIL_USER}>`,
-  to: chair.email,
-  subject: "CARE – Session Chair Invitation",
-  html: `
-  <div style="background:#f0fdf4;padding:24px;font-family:Arial,Helvetica,sans-serif;">
-    <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:auto;background:#ffffff;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.08);overflow:hidden;">
-      
-      <!-- HEADER -->
-      <tr>
-        <td style="background:#16a34a;padding:20px;text-align:center;">
-          <h1 style="margin:0;color:#ffffff;letter-spacing:2px;">
-            CARE
-          </h1>
-          <p style="margin:4px 0 0;color:#dcfce7;font-size:14px;">
-            Conference Assessment & Review Engine
-          </p>
-        </td>
-      </tr>
-
-      <!-- BODY -->
-      <tr>
-        <td style="padding:28px;color:#1f2937;">
-          <h2 style="margin-top:0;color:#15803d;">
-            Hello ${chair.name},
-          </h2>
-
-          <p style="font-size:15px;line-height:1.6;">
-            You have been appointed as a
-            <strong>${chair.type} Session Chair</strong>
-            for the following track:
-          </p>
-
-          <table width="100%" style="margin:16px 0;border-collapse:collapse;">
+        to: chair.email,
+        subject: "CARE – Session Chair Invitation",
+        html: `
+        <div style="background:#f0fdf4;padding:24px;font-family:Arial,Helvetica,sans-serif;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:auto;background:#ffffff;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.08);overflow:hidden;">
+            
             <tr>
-              <td style="padding:8px;font-weight:bold;color:#374151;">Event</td>
-              <td style="padding:8px;">${eventTitle}</td>
-            </tr>
-            <tr style="background:#f9fafb;">
-              <td style="padding:8px;font-weight:bold;color:#374151;">Track ID</td>
-              <td style="padding:8px;">${chair.trackId}</td>
-            </tr>
-            <tr>
-              <td style="padding:8px;font-weight:bold;color:#374151;">Login Email</td>
-              <td style="padding:8px;">${chair.email}</td>
-            </tr>
-            <tr style="background:#f9fafb;">
-              <td style="padding:8px;font-weight:bold;color:#374151;">Temporary Password</td>
-              <td style="padding:8px;">
-                <span style="background:#dcfce7;color:#166534;padding:6px 10px;border-radius:6px;font-weight:bold;">
-                  ${tempPassword}
-                </span>
+              <td style="background:#16a34a;padding:20px;text-align:center;">
+                <h1 style="margin:0;color:#ffffff;">CARE</h1>
+                <p style="margin:4px 0 0;color:#dcfce7;font-size:14px;">
+                  Conference Assessment & Review Engine
+                </p>
               </td>
             </tr>
+
+            <tr>
+              <td style="padding:28px;color:#1f2937;">
+                <h2 style="color:#15803d;">Hello ${chair.name},</h2>
+
+                <p>
+                  You have been appointed as a
+                  <strong>${chair.type} Session Chair</strong>.
+                </p>
+
+                <table width="100%" style="margin:16px 0;">
+                  <tr>
+                    <td><b>Event</b></td>
+                    <td>${eventTitle}</td>
+                  </tr>
+                  <tr>
+                    <td><b>Track ID</b></td>
+                    <td>${chair.trackId}</td>
+                  </tr>
+                  <tr>
+                    <td><b>Login Email</b></td>
+                    <td>${chair.email}</td>
+                  </tr>
+                  <tr>
+                    <td><b>Temporary Password</b></td>
+                    <td>
+                      <span style="background:#dcfce7;padding:6px 10px;border-radius:6px;font-weight:bold;">
+                        ${tempPassword}
+                      </span>
+                    </td>
+                  </tr>
+                </table>
+
+                <p>Please log in and change your password after first login.</p>
+
+                <div style="text-align:center;margin:24px 0;">
+                  <a href="http://localhost:5173/login"
+                     style="background:#16a34a;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;">
+                    Login to CARE
+                  </a>
+                </div>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="background:#f9fafb;padding:16px;text-align:center;font-size:12px;color:#6b7280;">
+                © ${new Date().getFullYear()} CARE
+              </td>
+            </tr>
+
           </table>
-
-          <p style="font-size:15px;line-height:1.6;">
-            Please log in to the CARE system and change your password after first login.
-          </p>
-
-          <!-- BUTTON -->
-          <div style="text-align:center;margin:24px 0;">
-            <a href="http://localhost:5173/login"
-               style="background:#16a34a;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold;display:inline-block;">
-              Login to CARE
-            </a>
-          </div>
-
-          <p style="font-size:14px;color:#6b7280;">
-            If you did not expect this invitation, you may safely ignore this email.
-          </p>
-        </td>
-      </tr>
-
-      <!-- FOOTER -->
-      <tr>
-        <td style="background:#f9fafb;padding:16px;text-align:center;font-size:12px;color:#6b7280;">
-          © ${new Date().getFullYear()} CARE — Towards Sustainable Research Evaluation
-        </td>
-      </tr>
-
-    </table>
-  </div>
-  `,
-});
-
+        </div>
+        `,
+      });
 
       console.log("🔁 Invitation resent to:", chair.email);
-
       res.json({ success: true });
+
     } catch (err) {
       console.error("❌ Resend invite error:", err);
       res.status(500).json({
@@ -1881,6 +1868,9 @@ app.post(
     }
   }
 );
+
+
+
 app.use((err, req, res, next) => {
   console.error("🔥 UNHANDLED ERROR:", err);
   res.status(500).json({
