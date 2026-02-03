@@ -1,23 +1,16 @@
 import express from "express";
 import mongoose from "mongoose";
-import cors from "cors";
-import dotenv from "dotenv";
 import multer from "multer";
 import cloudinary from "cloudinary";
+
 const router = express.Router();
 
-dotenv.config();
-
-/* ================== APP ================== */
-const app = express();
-app.use(cors());
-app.use(express.json());
-
-/* ================== DB ================== */
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => console.log("✅ Proof DB connected"))
-  .catch((err) => console.error("❌ DB error", err));
+/* ================== CLOUDINARY ================== */
+cloudinary.v2.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+});
 
 /* ================== SCHEMA ================== */
 const ProofSchema = new mongoose.Schema(
@@ -28,59 +21,30 @@ const ProofSchema = new mongoose.Schema(
       unique: true,
       index: true,
     },
-    paperId: {
-      type: String,
-      required: true,
-    },
-    eventId: {
-      type: mongoose.Schema.Types.ObjectId,
-      required: true,
-    },
-    trackId: {
-      type: String,
-      required: true,
-    },
-    uploadedBy: {
-      type: String,
-      required: true,
-    },
-    url: {
-      type: String,
-      required: true,
-    },
+    paperId: { type: String, required: true },
+    eventId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    trackId: { type: String, required: true },
+    uploadedBy: { type: String, required: true },
+    url: { type: String, required: true },
   },
   { timestamps: true }
 );
 
-const Proof = mongoose.model("Proof", ProofSchema);
-
-/* ================== CLOUDINARY ================== */
-cloudinary.v2.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+/* prevent model overwrite in dev */
+const Proof =
+  mongoose.models.Proof || mongoose.model("Proof", ProofSchema);
 
 /* ================== MULTER ================== */
 const upload = multer({ storage: multer.memoryStorage() });
 
 /* ================== ROUTES ================== */
 
-/**
- * Upload / Replace proof
- */
-app.post(
-  "/api/proof/upload",
+router.post(
+  "/upload",
   upload.single("proofImage"),
   async (req, res) => {
     try {
-      const {
-        participantId,
-        paperId,
-        eventId,
-        trackId,
-        uploadedBy,
-      } = req.body;
+      const { participantId, paperId, eventId, trackId, uploadedBy } = req.body;
 
       if (!req.file) {
         return res.status(400).json({ message: "No image provided" });
@@ -95,7 +59,6 @@ app.post(
         public_id: paperId,
         overwrite: true,
         unique_filename: false,
-        use_filename: false,
       });
 
       const proof = await Proof.findOneAndUpdate(
@@ -111,86 +74,37 @@ app.post(
         { upsert: true, new: true }
       );
 
-      res.json({
-        success: true,
-        url: proof.url,
-      });
+      res.json({ success: true, url: proof.url });
     } catch (err) {
-      console.error(err);
+      console.error("❌ Proof upload error:", err);
       res.status(500).json({ message: "Upload failed" });
     }
   }
 );
 
-
-/**
- * Get proof status
- */
-app.get("/api/proof/:participantId", async (req, res) => {
-  try {
-    const proof = await Proof.findOne({
-      participantId: req.params.participantId,
-    });
-
-    if (!proof) {
-      return res.json({
-        success: false,
-        exists: false,
-      });
-    }
-
-    try {
-  const publicId = `CARE/${proof.eventId}/${proof.trackId}/${proof.paperId}`;
-
-  await cloudinary.v2.api.resource(publicId);
-
-  return res.json({
-    success: true,
-    exists: true,
-    url: proof.url,
+router.get("/:participantId", async (req, res) => {
+  const proof = await Proof.findOne({
+    participantId: req.params.participantId,
   });
-} catch {
-  // Cloudinary asset missing → cleanup DB
-  await Proof.deleteOne({ participantId: proof.participantId });
 
-  return res.json({
-    success: false,
-    exists: false,
-    reason: "Proof file was deleted from storage",
-  });
-}
-
-  } catch (err) {
-    console.error("❌ Get proof error:", err);
-    return res.status(500).json({ message: "Failed to fetch proof" });
+  if (!proof) {
+    return res.json({ success: false, exists: false });
   }
+
+  res.json({ success: true, exists: true, url: proof.url });
 });
 
-app.delete("/api/proof/:participantId", async (req, res) => {
-  try {
-    const proof = await Proof.findOneAndDelete({
-      participantId: req.params.participantId,
-    });
+router.delete("/:participantId", async (req, res) => {
+  const proof = await Proof.findOneAndDelete({
+    participantId: req.params.participantId,
+  });
 
-    if (!proof) {
-      return res.json({ success: true });
-    }
-
-    // OPTIONAL but recommended:
-    // delete from Cloudinary as well
+  if (proof) {
     const publicId = `CARE/${proof.eventId}/${proof.trackId}/${proof.paperId}`;
     await cloudinary.v2.uploader.destroy(publicId);
-
-    res.json({ success: true });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Delete failed" });
   }
+
+  res.json({ success: true });
 });
 
-/* ================== SERVER ================== */
-const PORT = process.env.PORT || 5001;
-app.listen(PORT, () => {
-  console.log(`🚀 Proof service running on ${PORT}`);
-});
 export default router;
