@@ -8,7 +8,16 @@ import crypto from "crypto";
 dotenv.config();
 
 const app = express();
-app.use(cors());
+app.use(
+  cors({
+    origin: [
+      "https://care-zeta.vercel.app",
+    ],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+
 app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({ extended: true }));
 const mailTransporter = nodemailer.createTransport({
@@ -1875,6 +1884,11 @@ app.post(
   }
 );
 
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT}`);
+});
 
 /* ------------------------------- Server Start --------------------------- */
 export default app;
