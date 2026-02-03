@@ -564,11 +564,17 @@ const exportParticipantsPDF = () => {
     <div
       key={p._id}
       onClick={() => setSelectedParticipant(p)}
-      className="cursor-pointer bg-white border border-green-100 rounded-xl p-4
-                 flex justify-between items-center hover:shadow-md transition"
+      className="
+  cursor-pointer bg-white border border-green-100 rounded-xl p-4
+  flex flex-col sm:flex-row gap-3
+  sm:items-center
+  hover:shadow-md transition
+"
+
     >
       {/* LEFT */}
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
+
         <div className="flex items-center gap-3">
           <span className="text-xs text-gray-400">#{i + 1}</span>
           <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">
@@ -578,9 +584,10 @@ const exportParticipantsPDF = () => {
             {p.presenterName}
           </span>
         </div>
-        <div className="text-sm text-gray-700 mt-1 truncate">
+        <div className="text-sm text-gray-700 mt-1 break-words line-clamp-2">
   {p.paperTitle}
 </div>
+
 
 {/* Institute + Branch */}
 <div className="text-xs text-gray-600 mt-1">
@@ -599,9 +606,12 @@ const exportParticipantsPDF = () => {
 
       </div>
 
-      {/* RIGHT */}
     {/* RIGHT */}
-<div className="flex flex-col items-end gap-2">
+<div className="flex flex-row sm:flex-col
+                items-start sm:items-end
+                gap-2
+                w-full sm:w-auto">
+
   {/* MARKS */}
   {typeof p.assessment?.total === "number" ? (
     <div
