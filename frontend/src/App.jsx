@@ -811,7 +811,7 @@ const deleteStudent = (id) => {
 
     const pid = genParticipantId(participantModalTrackId);
     const saved = {
-      participantId: pid,
+      paperId: pid,              // ✅ FIX
       presenterName: presenterName.trim(),
       paperTitle: paperTitle.trim(),
       fileName: pForm.fileName || file.name,
@@ -3440,8 +3440,9 @@ function TrackCard({
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-semibold">
-                          Paper ID: {p.participantId}
-                        </span>
+  Paper ID: {p.paperId}
+</span>
+
 
                         {isAssessed && (
                           <span className="text-xs px-2 py-0.5 rounded-full bg-green-600 text-white">
@@ -3767,7 +3768,8 @@ const normalizeCriteriaValue = (raw, max = 10) => {
     </div>
 
     <span className="px-3 py-1 rounded-full bg-green-600 text-white text-sm font-semibold">
-      Paper ID: {p.participantId}
+      Paper ID: {p.paperId}
+
     </span>
   </div>
 
@@ -4094,7 +4096,8 @@ function AssessmentSummary({ participants, onClose }) {
               const criteria = assessment.criteria || [0, 0, 0, 0, 0];
 
               return (
-                <tr key={p.participantId}>
+                <tr key={p._id || p.paperId}>
+
                   <td className="border px-2 py-1 text-center">
                     {idx + 1}
                   </td>
@@ -4102,8 +4105,9 @@ function AssessmentSummary({ participants, onClose }) {
                     {p.presenterName}
                   </td>
                   <td className="border px-2 py-1">
-                    {p.participantId}
-                  </td>
+  {p.paperId}
+</td>
+
                   <td className="border px-2 py-1">
                     {p.paperTitle}
                   </td>
