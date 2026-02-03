@@ -190,5 +190,5 @@ app.delete("/api/proof/:participantId", async (req, res) => {
 /* ================== SERVER ================== */
 const PORT = process.env.PORT || 5001;
 app.listen(PORT, () => {
-  console.log(`🚀 Proof service running on http://localhost:${PORT}`);
+  console.log(`🚀 Proof service running on ${PORT}`);
 });
