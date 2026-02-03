@@ -599,8 +599,6 @@ app.put("/api/admin/events/:id", async (req, res) => {
   ? incoming.sessionChairs
   : [];
 
-    const eventId = req.params.id;
-
     const oldEvent = await Event.findById(eventId);
     if (!oldEvent) {
       return res.status(404).json({
