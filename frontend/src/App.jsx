@@ -17,6 +17,7 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import AdminEventParticipants from "./AdminEventParticipants";
+import ramsitaLogo from "./assets/ramsita-logo.png";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000";
 
@@ -26,18 +27,29 @@ function Header({ user, onLogout }) {
   const [open, setOpen] = useState(false);
   return (
     <header className="w-full bg-white/70 backdrop-blur-md border-b border-green-200 shadow-sm">
-      <div className="flex items-center justify-between px-4 md:px-6 h-20">
-        <div className="flex items-center gap-3">
-          <h1 className="text-3xl font-extrabold select-none">
-            <span className="text-green-700">C</span>
-            <span className="text-green-600">A</span>
-            <span className="text-green-500">R</span>
-            <span className="text-green-400">E</span>
-          </h1>
-          <span className="text-sm text-gray-600">
-            Conference Assessment and Review Engine
-          </span>
-        </div>
+      <div className="flex items-center justify-between px-4 md:px-6 py-3 md:h-20">
+
+        <div className="flex items-center gap-3 min-w-0">
+  {/* LOGO */}
+  <img
+    src={ramsitaLogo}
+    alt="RAMSITA 2026 Logo"
+    className="w-12 h-12 object-contain shrink-0"
+  />
+
+  {/* TITLE + SUBTITLE */}
+  <div className="flex flex-col min-w-0">
+    <h1 className="text-xl md:text-3xl font-extrabold text-green-700 leading-tight truncate">
+      RAMSITA 2026
+    </h1>
+
+    <span className="text-xs md:text-sm text-gray-600 leading-snug line-clamp-2 md:line-clamp-none">
+      Recent Advancement and Modernization in Sustainable Intelligent
+      Technologies & Applications
+    </span>
+  </div>
+</div>
+
 
         <div className="relative">
           <button
@@ -3630,8 +3642,10 @@ const handleSaveMarks = async () => {
   });
 
   setSavedMsg(true);
+  setIsDirty(false); // ✅ marks are now safely saved
   setTimeout(() => setSavedMsg(false), 2000);
 };
+
 
 
 
@@ -3680,12 +3694,21 @@ const handleScheduleToLast = () => {
 };
 
 const guardedPrev = () => {
+  if (isDirty) {
+    alert("You have unsaved marks. Please click 'Save Marks' first.");
+    return;
+  }
   onPrev();
 };
 
 const guardedNext = () => {
+  if (isDirty) {
+    alert("You have unsaved marks. Please click 'Save Marks' first.");
+    return;
+  }
   onNext();
 };
+
 
 const normalizeCriteriaValue = (raw, max = 10) => {
   if (raw === "" || raw === null || raw === undefined) return 0;
@@ -3994,23 +4017,26 @@ const normalizeCriteriaValue = (raw, max = 10) => {
 
             {isLast && (
               <button
-              onClick={() => {
-                // 🔒 Block if never saved OR modified after save
+    onClick={() => {
+      // 🔒 BLOCK IF UNSAVED
+      if (isDirty) {
+        alert("You have unsaved marks. Please save before ending assessment.");
+        return;
+      }
 
-                // ✅ Final confirmation
-                if (
-                  window.confirm(
-                    "Are you sure you want to end the assessment? This will close the assessment window."
-                  )
-                ) {
-                  onClose();
-                }
-              }}
-              className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
-            >
-              End Assessment
-            </button>
-
+      // ✅ Final confirmation
+      if (
+        window.confirm(
+          "Are you sure you want to end the assessment? This will close the assessment window."
+        )
+      ) {
+        onClose();
+      }
+    }}
+    className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700"
+  >
+    End Assessment
+  </button>
             )}
           </div>
         </div>
@@ -4133,12 +4159,8 @@ function SessionChairConsole() {
     ...p,
     _id: p._id,                 // Mongo ID (ONLY identity)
     paperId: p.paperId,         // display only
-    assessment: p.assessment ?? {
-      criteria: [],
-      total: null,
-      notes: "",
-      mode: "criteria",
-    },
+   assessment: p.assessment || null,
+
   }));
 
 
@@ -4280,7 +4302,7 @@ const persistParticipants = async ({ participantId, present, assessment }) => {
   const res = await fetch(
     `${API_BASE}/api/session/participants/${participantId}/assessment`,
     {
-      method: "PUT",
+      method: "PATCH", // ✅ MUST MATCH BACKEND
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ present, assessment }),
     }
@@ -4320,23 +4342,16 @@ const saveAssessmentAndProceed = async (idx, assessmentObj) => {
     return;
   }
 
-  if (result?.success) {
-    setParticipants((prev) =>
-  prev.map((p, i) =>
-    i === idx
-      ? {
-          ...p,
-          present: assessmentObj.present,
-          assessment: {
-            ...p.assessment,
-            ...assessmentObj.assessment,
-          },
-        }
-      : p
-  )
-);
+  if (result?.success && result.participant) {
+  setParticipants((prev) =>
+    prev.map((p) =>
+      p._id === result.participant._id
+        ? result.participant   // ✅ backend is truth
+        : p
+    )
+  );
+}
 
-  }
 };
 
 
