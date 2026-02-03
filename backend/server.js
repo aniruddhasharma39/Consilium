@@ -227,6 +227,13 @@ const generateOTP = () =>
 
 
 /* ------------------------------- Routes -------------------------------- */
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "CARE backend is running",
+  });
+});
+
 app.get("/favicon.ico", (_req, res) => {
   res.status(204).end(); // No Content
 });
