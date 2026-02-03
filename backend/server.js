@@ -10,13 +10,16 @@ dotenv.config();
 const app = express();
 app.use(
   cors({
-    origin: [
-      "https://care-zeta.vercel.app",
-    ],
+    origin: "https://care-zeta.vercel.app",
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true,
   })
 );
+
+// 👇 REQUIRED for preflight
+app.options("*", cors());
+
 
 app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({ extended: true }));
