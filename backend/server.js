@@ -2,10 +2,10 @@
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
-import nodemailer from "nodemailer";
 import dotenv from "dotenv";
 import crypto from "crypto";
 import proofRoutes from "./proof.routes.js";
+import { sendMail } from "./mailer.js";
 
 dotenv.config();
 
@@ -24,15 +24,6 @@ app.use(express.json({ limit: "25mb" }));
 app.use("/api/proof", proofRoutes);
 
 app.use(express.urlencoded({ extended: true }));
-const mailTransporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 465,
-  secure: true,
-  auth: {
-    user: process.env.MAIL_USER,
-    pass: process.env.MAIL_PASS,
-  },
-});
 app.use(express.json({ limit: "25mb" }));
 
 
@@ -304,12 +295,12 @@ for (const chair of eventData.sessionChairs || []) {
 
   try {
     console.log("📨 Attempting to send mail...");
-    await chairMailTransporter.sendMail({
-      from: `"CARE System" <${process.env.MAIL_USER}>`,
-      to: email,
-      subject: "CARE – Session Chair Invitation",
-      html: `<p>Password: ${tempPassword}</p>`,
-    });
+    await sendMail({
+  to: email,
+  subject: "CARE – Session Chair Invitation",
+  html: `<p>Password: ${tempPassword}</p>`,
+});
+
     console.log("✅ MAIL SENT SUCCESSFULLY");
   } catch (err) {
     console.error("❌ MAIL SEND FAILED:", err);
@@ -337,26 +328,17 @@ for (const chair of eventData.sessionChairs || []) {
     eventId: event._id.toString(),
   });
 
-  // ✅ MOVE MAIL SENDING HERE
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.MAIL_USER,
-      pass: process.env.MAIL_PASS,
-    },
-  });
+  await sendMail({
+  to: sc.email,
+  subject: "CARE Student Coordinator Access",
+  html: `
+    <p>Hello ${sc.name},</p>
+    <p>You have been assigned as <b>Student Coordinator</b>.</p>
+    <p><b>Password:</b> ${sc.password}</p>
+    <p>Please login to CARE.</p>
+  `,
+});
 
-  await transporter.sendMail({
-    from: `"CARE System" <${process.env.MAIL_USER}>`,
-    to: sc.email,
-    subject: "CARE Student Coordinator Access",
-    html: `
-      <p>Hello ${sc.name},</p>
-      <p>You have been assigned as <b>Student Coordinator</b>.</p>
-      <p><b>Password:</b> ${sc.password}</p>
-      <p>Please login to CARE.</p>
-    `,
-  });
 }
 
 
@@ -460,25 +442,18 @@ console.log("MAIL_USER =", process.env.MAIL_USER);
 
   otpStore.set(email, { otp, expiresAt });
   try {
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.MAIL_USER,
-      pass: process.env.MAIL_PASS,
-    },
-  });
 
-  await transporter.sendMail({
-    from: `"CARE Support" <${process.env.MAIL_USER}>`,
-    to: email,
-    subject: "CARE Login OTP",
-    html: `
-      <p>Hello,</p>
-      <p>Your <b>CARE login OTP</b> is:</p>
-      <h2 style="letter-spacing:4px">${otp}</h2>
-      <p>This OTP is valid for <b>5 minutes</b>.</p>
-    `,
-  });
+  await sendMail({
+  to: email,
+  subject: "CARE Login OTP",
+  html: `
+    <p>Hello,</p>
+    <p>Your <b>CARE login OTP</b> is:</p>
+    <h2 style="letter-spacing:4px">${otp}</h2>
+    <p>This OTP is valid for <b>5 minutes</b>.</p>
+  `,
+});
+
 
   res.json({ success: true, message: "OTP sent to email" });
 } catch (mailErr) {
@@ -492,21 +467,10 @@ console.log("MAIL_USER =", process.env.MAIL_USER);
 
   app.get("/api/test-mail", async (_req, res) => {
   try {
-    const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com",
-      port: 465,
-      secure: true,
-      auth: {
-        user: process.env.MAIL_USER,
-        pass: process.env.MAIL_PASS,
-      },
-    });
-
-    await transporter.sendMail({
-      to: process.env.MAIL_USER,
-      from: process.env.MAIL_USER,
+    await sendMail({
+      to: process.env.MAIL_FROM,
       subject: "CARE Mail Test",
-      text: "Mail system working",
+      html: "<p>Mail system working</p>",
     });
 
     res.json({ success: true });
@@ -514,6 +478,7 @@ console.log("MAIL_USER =", process.env.MAIL_USER);
     res.status(500).json({ success: false, error: e.message });
   }
 });
+
 
 app.get("/api/admin/events/session-chair-counts", async (req, res) => {
   try {
@@ -640,18 +605,9 @@ for (const chair of eventData.sessionChairs || []) {
   });
 
   try {
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: process.env.MAIL_USER,
-        pass: process.env.MAIL_PASS,
-      },
-    });
-
-    await transporter.sendMail({
-      from: `"CARE System" <${process.env.MAIL_USER}>`,
-      to: email,
-      subject: "CARE – Session Chair Invitation",
+    await sendMail({
+  to: chair.email,
+  subject: "CARE – Session Chair Invitation",
       html: `
         <p>Hello <b>${chair.name}</b>,</p>
         <p>You have been assigned as a <b>${chair.type}</b> Session Chair.</p>
@@ -1804,17 +1760,9 @@ app.post(
       chair.passwordHash = hashPassword(tempPassword);
       await chair.save();
 
-      // 📧 send mail
-      const transporter = nodemailer.createTransport({
-        service: "gmail",
-        auth: {
-          user: process.env.MAIL_USER,
-          pass: process.env.MAIL_PASS,
-        },
-      });
-
-      await transporter.sendMail({
-  from: `"CARE System" <${process.env.MAIL_USER}>`,
+      // 📧 send mai
+      // 📧 send mail (Resend)
+await sendMail({
   to: chair.email,
   subject: "CARE – Session Chair Invitation",
   html: `
@@ -1824,9 +1772,7 @@ app.post(
       <!-- HEADER -->
       <tr>
         <td style="background:#16a34a;padding:20px;text-align:center;">
-          <h1 style="margin:0;color:#ffffff;letter-spacing:2px;">
-            CARE
-          </h1>
+          <h1 style="margin:0;color:#ffffff;letter-spacing:2px;">CARE</h1>
           <p style="margin:4px 0 0;color:#dcfce7;font-size:14px;">
             Conference Assessment & Review Engine
           </p>
@@ -1873,9 +1819,8 @@ app.post(
             Please log in to the CARE system and change your password after first login.
           </p>
 
-          <!-- BUTTON -->
           <div style="text-align:center;margin:24px 0;">
-            <a href="http://localhost:5173/login"
+            <a href="https://care-zeta.vercel.app/login"
                style="background:#16a34a;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold;display:inline-block;">
               Login to CARE
             </a>
@@ -1887,7 +1832,6 @@ app.post(
         </td>
       </tr>
 
-      <!-- FOOTER -->
       <tr>
         <td style="background:#f9fafb;padding:16px;text-align:center;font-size:12px;color:#6b7280;">
           © ${new Date().getFullYear()} CARE — Towards Sustainable Research Evaluation
@@ -1898,6 +1842,7 @@ app.post(
   </div>
   `,
 });
+
 
 
       console.log("🔁 Invitation resent to:", chair.email);
@@ -1912,6 +1857,7 @@ app.post(
     }
   }
 );
+
 app.use((err, req, res, next) => {
   console.error("🔥 UNHANDLED ERROR:", err);
   res.status(500).json({
