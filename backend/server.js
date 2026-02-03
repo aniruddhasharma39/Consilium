@@ -29,6 +29,8 @@ const mailTransporter = nodemailer.createTransport({
     pass: process.env.MAIL_PASS,
   },
 });
+app.use(express.json({ limit: "25mb" }));
+
 
 
 /* --------------------------- MongoDB Atlas Connection --------------------------- */
@@ -227,6 +229,7 @@ const generateOTP = () =>
 
 
 /* ------------------------------- Routes -------------------------------- */
+// 🔴 REQUIRED ROOT ROUTE (Railway health)
 app.get("/", (_req, res) => {
   res.status(200).json({
     success: true,
@@ -234,9 +237,16 @@ app.get("/", (_req, res) => {
   });
 });
 
-app.get("/favicon.ico", (_req, res) => {
-  res.status(204).end(); // No Content
+// 🔴 REQUIRED HEALTH ROUTE
+app.get("/health", (_req, res) => {
+  res.status(200).send("OK");
 });
+
+// 🔴 REQUIRED FAVICON HANDLER
+app.get("/favicon.ico", (_req, res) => {
+  res.status(204).end();
+});
+
 
 /* 1️⃣ Admin: Create Event */
 app.post("/api/admin/events", async (req, res) => {
