@@ -4,6 +4,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import multer from "multer";
 import cloudinary from "cloudinary";
+const router = express.Router();
 
 dotenv.config();
 
@@ -192,3 +193,4 @@ const PORT = process.env.PORT || 5001;
 app.listen(PORT, () => {
   console.log(`🚀 Proof service running on ${PORT}`);
 });
+export default router;
