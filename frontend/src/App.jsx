@@ -245,6 +245,9 @@ function CreateEvent({
   const [completed, setCompleted] = useState([]);
   const [saving, setSaving] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
+  const [scByTrack, setScByTrack] = useState({});
+const [scLoading, setScLoading] = useState(false);
+
 
   const markDirty = () => setIsDirty(true);
 
@@ -478,6 +481,33 @@ useEffect(() => {
 }, [isEdit, event._id, activeStep]);
 
 
+useEffect(() => {
+  if (!isEdit || activeStep !== 4 || !event._id) return;
+
+  const load = async () => {
+    setScLoading(true);
+    const map = {};
+
+    for (const tr of event.tracks) {
+      try {
+        const res = await fetch(
+          `${API_BASE}/api/admin/student-coordinator?eventId=${event._id}&trackId=${tr.id}`
+        );
+        const data = await res.json();
+
+        map[tr.id] = data.coordinator; // may be null
+      } catch (err) {
+        console.error("SC fetch failed:", tr.id, err);
+        map[tr.id] = null;
+      }
+    }
+
+    setScByTrack(map);
+    setScLoading(false);
+  };
+
+  load();
+}, [isEdit, activeStep, event._id, event.tracks]);
 
   useEffect(() => {
   if (!isEdit || !event._id || activeStep !== 3) return;
@@ -703,14 +733,36 @@ const editStudent = (id) => {
   if (s) setStudentForm({ ...s });
 };
 
-const updateStudent = () => {
-  markDirty()
-  setEvent((ev) => ({
-    ...ev,
-    studentCoordinators: ev.studentCoordinators.map((s) =>
-      s.id === studentForm.id ? { ...studentForm } : s
-    ),
+const updateStudent = async () => {
+  const { id, name, email, phone, password, trackId } = studentForm;
+
+  if (!id) return alert("Invalid student");
+
+  await fetch(`${API_BASE}/api/admin/student-coordinator`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id,
+      name,
+      email,
+      phone,
+      password: password || undefined, // 🔐 update only if provided
+      eventId: event._id,
+      trackId,
+    }),
+  });
+
+  // 🔄 refetch this track only
+  const res = await fetch(
+    `${API_BASE}/api/admin/student-coordinator?eventId=${event._id}&trackId=${trackId}`
+  );
+  const data = await res.json();
+
+  setScByTrack(prev => ({
+    ...prev,
+    [trackId]: data.coordinator,
   }));
+
   setStudentForm({
     id: "",
     name: "",
@@ -720,6 +772,9 @@ const updateStudent = () => {
     trackId: "",
   });
 };
+
+
+
 
 const deleteStudent = (id) => {
   markDirty()
@@ -938,6 +993,8 @@ const step4Valid =
     }
   };
 
+  
+
 
   const saveAndNext = async () => {
   // 🔥 ALWAYS persist when editing
@@ -1004,6 +1061,7 @@ const step4Valid =
     </div>
   );
 }
+
 
 
   /* ------------------------------- UI Render ----------------------------- */
@@ -1499,9 +1557,8 @@ const step4Valid =
 
     <div className="mt-6 space-y-4">
   {event.tracks.map((tr) => {
-    const coordinator = event.studentCoordinators.find(
-      (s) => String(s.trackId) === String(tr.id)
-    );
+    const coordinator = scByTrack[tr.id];
+
 
     return (
       <div
@@ -1513,31 +1570,72 @@ const step4Valid =
         </h3>
 
         {coordinator ? (
-          <div className="flex justify-between items-start border rounded-md p-3 bg-white">
-            <div>
-              <p className="font-semibold">
-                {coordinator.name}
-              </p>
-              <p className="text-sm text-gray-600">
-                {coordinator.email} • {coordinator.phone}
-              </p>
-            </div>
+          <div className="flex justify-between items-start border rounded-md p-4 bg-white">
+  <div className="space-y-1">
+    <p className="font-semibold text-gray-800">
+      {coordinator.name}
+    </p>
 
-            <div className="flex gap-3">
-              <button
-                onClick={() => editStudent(coordinator.id)}
-                className="text-blue-600 text-sm"
-              >
-                Edit
-              </button>
-              <button
-                onClick={() => deleteStudent(coordinator.id)}
-                className="text-red-600 text-sm"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
+    <p className="text-sm text-gray-600">
+      📧 {coordinator.email}
+    </p>
+
+    <p className="text-sm text-gray-600">
+      📞 {coordinator.phone}
+    </p>
+
+    <p className="text-sm text-gray-500 italic">
+      🔐 Password: •••••••• (hidden)
+    </p>
+
+    <p className="text-sm text-gray-700">
+      🧭 Track: <span className="font-medium">{tr.title}</span>
+    </p>
+  </div>
+
+  <div className="flex gap-3">
+    <button
+      onClick={() => {
+        setStudentForm({
+          id: coordinator._id,      // 🔑 important
+          name: coordinator.name,
+          email: coordinator.email,
+          phone: coordinator.phone,
+          password: "",             // never prefill real password
+          trackId: tr.id,
+        });
+      }}
+      className="text-blue-600 text-sm font-medium"
+    >
+      Edit
+    </button>
+
+    <button
+      onClick={async () => {
+        if (!confirm("Delete student coordinator?")) return;
+
+        await fetch(
+          `${API_BASE}/api/admin/student-coordinator`,
+          {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              eventId: event._id,
+              trackId: tr.id,
+            }),
+          }
+        );
+
+        // 🔄 refresh local map
+        setScByTrack(prev => ({ ...prev, [tr.id]: null }));
+      }}
+      className="text-red-600 text-sm font-medium"
+    >
+      Delete
+    </button>
+  </div>
+</div>
+
         ) : (
           <div className="text-sm text-gray-500 italic">
             No student coordinator assigned for this track
