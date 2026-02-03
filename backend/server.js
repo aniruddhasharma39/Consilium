@@ -24,15 +24,26 @@ app.use(express.json({ limit: "25mb" }));
 app.use("/api/proof", proofRoutes);
 
 app.use(express.urlencoded({ extended: true }));
+
 const mailTransporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 465,
-  secure: true,
+  service: "gmail",
   auth: {
     user: process.env.MAIL_USER,
-    pass: process.env.MAIL_PASS,
+    pass: process.env.MAIL_PASS, // APP PASSWORD
   },
+  pool: true,
+  maxConnections: 5,
+  maxMessages: 100,
 });
+mailTransporter.verify((err, success) => {
+  if (err) {
+    console.error("❌ MAIL TRANSPORT ERROR:", err);
+  } else {
+    console.log("✅ Mail server ready");
+  }
+});
+
+
 app.use(express.json({ limit: "25mb" }));
 
 
@@ -338,13 +349,7 @@ for (const chair of eventData.sessionChairs || []) {
   });
 
   // ✅ MOVE MAIL SENDING HERE
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.MAIL_USER,
-      pass: process.env.MAIL_PASS,
-    },
-  });
+  
 
   await transporter.sendMail({
     from: `"CARE System" <${process.env.MAIL_USER}>`,
@@ -460,15 +465,8 @@ console.log("MAIL_USER =", process.env.MAIL_USER);
 
   otpStore.set(email, { otp, expiresAt });
   try {
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.MAIL_USER,
-      pass: process.env.MAIL_PASS,
-    },
-  });
 
-  await transporter.sendMail({
+  await mailTransporter.sendMail({
     from: `"CARE Support" <${process.env.MAIL_USER}>`,
     to: email,
     subject: "CARE Login OTP",
@@ -492,17 +490,8 @@ console.log("MAIL_USER =", process.env.MAIL_USER);
 
   app.get("/api/test-mail", async (_req, res) => {
   try {
-    const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com",
-      port: 465,
-      secure: true,
-      auth: {
-        user: process.env.MAIL_USER,
-        pass: process.env.MAIL_PASS,
-      },
-    });
 
-    await transporter.sendMail({
+    await mailTransporter.sendMail({
       to: process.env.MAIL_USER,
       from: process.env.MAIL_USER,
       subject: "CARE Mail Test",
@@ -640,13 +629,6 @@ for (const chair of eventData.sessionChairs || []) {
   });
 
   try {
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: process.env.MAIL_USER,
-        pass: process.env.MAIL_PASS,
-      },
-    });
 
     await transporter.sendMail({
       from: `"CARE System" <${process.env.MAIL_USER}>`,
@@ -1805,14 +1787,6 @@ app.post(
       await chair.save();
 
       // 📧 send mail
-      const transporter = nodemailer.createTransport({
-        service: "gmail",
-        auth: {
-          user: process.env.MAIL_USER,
-          pass: process.env.MAIL_PASS,
-        },
-      });
-
       await transporter.sendMail({
   from: `"CARE System" <${process.env.MAIL_USER}>`,
   to: chair.email,
