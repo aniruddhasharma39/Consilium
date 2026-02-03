@@ -677,45 +677,36 @@ const genStudentPassword = (name) => {
     }));
   };
 
-  const addStudentCoordinator = () => {
-    markDirty()
+const addStudentCoordinator = async () => {
   const { name, email, phone, password, trackId } = studentForm;
 
-  if (!name.trim()) return alert("Name required");
-  if (!emailValid(email)) return alert("Valid email required");
-  if (!phoneValid(phone)) return alert("Valid phone required");
-  if (!trackId) return alert("Assign a track");
-  if (!event.tracks.some(tr => tr.id === trackId)) {
-  alert("Invalid track assignment");
-  return;
-}
-
-
-  // ❗ one coordinator per track
-  const exists = event.studentCoordinators.find(
-    (s) => s.trackId === trackId
-  );
-  if (exists) {
-    return alert("Student Coordinator already exists for this track");
+  if (!name || !email || !phone || !trackId) {
+    alert("All fields required");
+    return;
   }
 
-  const realPass =
-    password && password.trim()
-      ? password.trim()
-      : genStudentPassword(name);
+  await fetch(`${API_BASE}/api/admin/student-coordinator`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name,
+      email,
+      phone,
+      password,
+      eventId: event._id,
+      trackId,
+    }),
+  });
 
-  const newStudent = {
-    id: genStudentId(),
-    name,
-    email,
-    phone,
-    password: realPass,
-    trackId,
-  };
+  // 🔄 refetch only this track
+  const res = await fetch(
+    `${API_BASE}/api/admin/student-coordinator?eventId=${event._id}&trackId=${trackId}`
+  );
+  const data = await res.json();
 
-  setEvent((ev) => ({
-    ...ev,
-    studentCoordinators: [...ev.studentCoordinators, newStudent],
+  setScByTrack(prev => ({
+    ...prev,
+    [trackId]: data.coordinator,
   }));
 
   setStudentForm({
@@ -727,6 +718,7 @@ const genStudentPassword = (name) => {
     trackId: "",
   });
 };
+
 
 const editStudent = (id) => {
   const s = event.studentCoordinators.find((x) => x.id === id);
