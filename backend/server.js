@@ -229,6 +229,16 @@ const Participant = mongoose.model("Participant", ParticipantSchema);
 const SessionChair = mongoose.model("SessionChair", SessionChairSchema);
 const Event = mongoose.model("Event", EventSchema);
 const otpStore = new Map(); // email -> { otp, expiresAt }
+const generateSimplePassword = (name) => {
+  if (!name) return "care123";
+
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "") // remove spaces & symbols
+      + "123"
+  );
+};
 
 
 /* ------------------------------- Utilities ------------------------------- */
