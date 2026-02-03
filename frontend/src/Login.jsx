@@ -180,25 +180,28 @@ const handleOtpChange = async (e, index) => {
         {/* Logo */}
         <div className="text-center mb-8">
           {/* RAMSITA HEADER */}
-<div className="mb-10">
-  {/* TOP ROW: LOGO LEFT, TITLE RIGHT */}
-  <div className="flex items-center justify-between">
-    {/* LEFT: LOGO */}
+{/* RAMSITA HEADER */}
+<div className="relative mb-10 flex items-center justify-center">
+  {/* LOGO: Positioned at the leftmost side */}
+  <div className="absolute left-0">
     <img
       src={ramsitaLogo}
-      alt="RAMSITA 2026"
-      className="w-20 h-20 object-contain"
+      alt="Logo"
+      className="w-16 h-16 md:w-20 md:h-20 object-contain"
     />
-
-   <h1 className="text-2xl font-extrabold text-right bg-gradient-to-r from-green-800 via-green-700 to-green-600 bg-clip-text text-transparent">
-  RAMSITA – 2026
-</h1>
-
   </div>
 
-  {/* BOTTOM ROW: FULL FORM CENTERED */}
-  <p className="mt-6 mx-auto max-w-3xl text-center text-sm leading-relaxed text-gray-600">
-  <span className="text-green-700/80 font-medium">
+  {/* TITLE: Centered perfectly relative to the container */}
+  <div className="text-center">
+    <h1 className="text-3xl md:text-4xl font-extrabold bg-gradient-to-r from-green-800 via-green-700 to-green-600 bg-clip-text text-transparent">
+      RAMSITA – 2026
+    </h1>
+  </div>
+</div>
+
+{/* SUBTITLE: Centered below */}
+<p className="mb-8 mx-auto max-w-lg text-center text-sm leading-relaxed text-gray-500 italic">
+  <span className="text-green-700/80 font-semibold">
     Recent Advancement and Modernization
   </span>{" "}
   in Sustainable Intelligent Technologies & Applications
