@@ -1658,6 +1658,40 @@ app.get("/api/admin/participants", async (req, res) => {
     });
   }
 });
+app.delete("/api/admin/student-coordinator", async (req, res) => {
+  const { eventId, trackId } = req.body;
+
+  if (!eventId || !trackId) {
+    return res.status(400).json({ success: false });
+  }
+
+  await StudentCoordinator.deleteOne({ eventId, trackId });
+
+  res.json({ success: true });
+});
+
+app.put("/api/admin/student-coordinator", async (req, res) => {
+  const { id, name, email, phone, password } = req.body;
+
+  if (!id) {
+    return res.status(400).json({ success: false });
+  }
+
+  const update = {
+    name,
+    email: email.toLowerCase().trim(),
+    phone,
+  };
+
+  if (password && password.trim()) {
+    update.passwordHash = hashPassword(password);
+  }
+
+  await StudentCoordinator.findByIdAndUpdate(id, { $set: update });
+
+  res.json({ success: true });
+});
+
 
 // ✅ Admin: Fetch Student Coordinator for a Track
 app.get("/api/admin/student-coordinator", async (req, res) => {
