@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 // or wherever API_BASE is defined
 import "./index.css";
+import ramsitaLogo from "./assets/ramsita-logo.png";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -178,15 +179,38 @@ const handleOtpChange = async (e, index) => {
       <div className="w-full max-w-xl bg-white/90 backdrop-blur-md border border-green-200 rounded-2xl shadow-xl p-10">
         {/* Logo */}
         <div className="text-center mb-8">
-          <h1 className="text-5xl font-extrabold mb-2 select-none">
-            <span className="text-green-700">C</span>
-            <span className="text-green-600">A</span>
-            <span className="text-green-500">R</span>
-            <span className="text-green-400">E</span>
-          </h1>
-          <p className="text-gray-600 font-medium">
-            Conference Assessment and Review Engine
-          </p>
+          {/* RAMSITA LOGO */}
+<img
+  src={ramsitaLogo}
+  alt="RAMSITA 2026"
+  className="mx-auto w-32 h-32 mb-4"
+/>
+
+{/* CONFERENCE TITLE */}
+<h1 className="text-2xl font-bold text-gray-800">
+  RAMSITA – 2026
+</h1>
+
+<p className="text-sm font-semibold text-gray-600 mt-1">
+  2nd International Conference
+</p>
+
+{/* FULL FORM */}
+<p className="text-sm text-gray-600 mt-3 leading-relaxed">
+  Recent Advancement and Modernization in Sustainable Intelligent
+  Technologies & Applications
+</p>
+
+{/* ORGANIZER */}
+<p className="text-xs text-gray-500 mt-3">
+  Acropolis Institute of Technology and Research, Indore, MP, India
+</p>
+
+{/* DATES */}
+<p className="text-xs font-medium text-gray-500 mt-1">
+  February 06–07, 2026
+</p>
+
           
         </div>
 
