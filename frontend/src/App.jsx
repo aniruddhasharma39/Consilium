@@ -259,14 +259,14 @@ function CreateEvent({
     );
   };
 
-  useEffect(() => {
+useEffect(() => {
   if (!isEdit || !editEventId || !Array.isArray(events)) return;
 
   const ev = events.find(
     (e) => e._id === editEventId || e.id === editEventId
   );
 
-  if (!ev) return; // ⛔ wait until event exists
+  if (!ev) return;
 
   setEvent({
     _id: ev._id,
@@ -275,9 +275,8 @@ function CreateEvent({
     description: ev.description || "",
     date: ev.date || "",
     tracks: Array.isArray(ev.tracks) ? ev.tracks.map(t => ({ ...t })) : [],
-    sessionChairs: [],                // always safe
-    studentCoordinators: [], // always empty initially
-
+    sessionChairs: [],            // will be loaded at step 3
+    studentCoordinators: [],      // will be loaded at step 4
     participants: ev.participants || {},
   });
 }, [isEdit, editEventId, events]);
@@ -440,31 +439,36 @@ const editTrack = (track) => {
   const step2Valid = event.tracks.length > 0;
 
   /* -------------------------- Step 3 (Session Chairs) ---------------------- */
-  useEffect(() => {
+// 🔥 STEP 4 – Load Student Coordinators in EDIT mode
+useEffect(() => {
   if (!isEdit || !event._id || activeStep !== 4) return;
 
   fetch(`${API_BASE}/api/admin/events/${event._id}`)
     .then(res => res.json())
     .then(data => {
-      if (data?.event?.studentCoordinators) {
-        setEvent(ev => ({
-          ...ev,
-          studentCoordinators: data.event.studentCoordinators.map(s => {
-  // 🔥 find the matching UI track
-  const matchingTrack = data.event.tracks.find(
-    tr =>
-      String(tr._id) === String(s.trackId) ||
-      String(tr.id) === String(s.trackId)
-  );
+      if (!data?.event?.studentCoordinators) return;
 
-  return {
-    ...s,
-    trackId: matchingTrack ? matchingTrack.id : null, // ✅ normalize to "001"
-  };
-}),
+      setEvent(ev => ({
+        ...ev,
+        studentCoordinators: data.event.studentCoordinators.map(sc => {
+          // 🔁 Normalize Mongo trackId → UI track id (e.g. "001")
+          const uiTrack = data.event.tracks.find(
+            tr =>
+              String(tr._id) === String(sc.trackId) ||
+              String(tr.id) === String(sc.trackId)
+          );
 
-        }));
-      }
+          return {
+            _id: sc._id,        // DB id (important)
+            id: sc._id,         // used by edit/delete buttons
+            name: sc.name,
+            email: sc.email,
+            phone: sc.phone,
+            password: "",       // never expose real password
+            trackId: uiTrack ? uiTrack.id : null,
+          };
+        }),
+      }));
     })
     .catch(err => {
       console.error("Failed to load student coordinators:", err);
