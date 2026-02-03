@@ -3155,64 +3155,7 @@ const submissionUrl =
    GET /api/session/:email  => { success:true, chair, track, participants }
    PUT /api/admin/events/:eventId => update event participants/tracks
 */
-function HeaderSC({ user, onLogout }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <header className="w-full bg-white/70 backdrop-blur-md border-b border-green-200 shadow-sm">
-      <div className="flex items-center justify-between px-4 md:px-6 h-20">
-        <div className="flex items-center gap-3">
-          <h1 className="text-3xl font-extrabold select-none">
-            <span className="text-green-700">C</span>
-            <span className="text-green-600">A</span>
-            <span className="text-green-500">R</span>
-            <span className="text-green-400">E</span>
-          </h1>
-          <span className="text-sm text-gray-600">
-            Conference Assessment and Review Engine
-          </span>
-        </div>
 
-        <div className="relative">
-          <button
-            onClick={() => setOpen((v) => !v)}
-            className="flex items-center gap-2 rounded-full px-3 py-2 hover:bg-green-50"
-            aria-haspopup="true"
-            aria-expanded={open}
-          >
-            <div className="w-10 h-10 bg-green-600 text-white flex items-center justify-center rounded-full font-semibold">
-              {user?.name ? user.name[0].toUpperCase() : "S"}
-            </div>
-            <div className="hidden sm:flex flex-col text-left">
-              <span className="text-sm font-semibold">
-                {user?.name || "Session Chair"}
-              </span>
-              <span className="text-xs text-green-700">
-                {user?.email || ""}
-              </span>
-              <span className="text-xs text-red-700">
-                Session Chair
-              </span>
-            </div>
-          </button>
-
-          {open && (
-            <div className="absolute right-0 mt-2 w-36 bg-white border border-green-100 rounded-lg shadow-md">
-              <button
-                onClick={() => {
-                  setOpen(false);
-                  onLogout();
-                }}
-                className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-green-50"
-              >
-                Logout
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </header>
-  );
-}
 
 function ProfileCard({ chair, onLogout }) {
   if (!chair) return null;
@@ -4452,17 +4395,14 @@ const handleNext = () => {
   /* ---------------- RENDER ---------------- */
   return (
     <div className="min-h-screen bg-linear-to-br from-green-50 via-green-100 to-green-200 text-gray-800">
-      <HeaderSC
-        user={{ name: chair?.name || "Session Chair", email: chair?.email }}
-        onLogout={handleLogout}
+      <Header
+  user={{
+    name: chair?.name || "Session Chair",
+    role: "sessionChair",
+  }}
+  onLogout={handleLogout}
         onProfileClick={() => setShowProfile((v) => !v)} // ✅ FIXED
       />
-
-      {/* ✅ FIXED: profile visible only on click */}
-      {showProfile && (
-        <ProfileCard chair={chair} onLogout={handleLogout} />
-      )}
-
       <TrackCard
         track={track || { id: "—", title: "No Track", description: "—" }}
         chairs={{
