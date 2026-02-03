@@ -5,6 +5,8 @@ import cors from "cors";
 import nodemailer from "nodemailer";
 import dotenv from "dotenv";
 import crypto from "crypto";
+import proofRoutes from "./proof.routes.js";
+
 dotenv.config();
 
 const app = express();
@@ -19,6 +21,8 @@ app.use(
 
 
 app.use(express.json({ limit: "25mb" }));
+app.use("/api/proof", proofRoutes);
+
 app.use(express.urlencoded({ extended: true }));
 const mailTransporter = nodemailer.createTransport({
   host: "smtp.gmail.com",
