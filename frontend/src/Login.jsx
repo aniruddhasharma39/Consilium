@@ -190,17 +190,20 @@ const handleOtpChange = async (e, index) => {
       className="w-20 h-20 object-contain"
     />
 
-    {/* RIGHT: TITLE */}
-    <h1 className="text-2xl font-bold text-gray-800 text-right">
-      RAMSITA – 2026
-    </h1>
+   <h1 className="text-2xl font-extrabold text-right bg-gradient-to-r from-green-800 via-green-700 to-green-600 bg-clip-text text-transparent">
+  RAMSITA – 2026
+</h1>
+
   </div>
 
   {/* BOTTOM ROW: FULL FORM CENTERED */}
-  <p className="mt-6 text-center text-sm text-gray-600 leading-relaxed max-w-3xl mx-auto">
-    Recent Advancement and Modernization in Sustainable Intelligent
-    Technologies & Applications
-  </p>
+  <p className="mt-6 mx-auto max-w-3xl text-center text-sm leading-relaxed text-gray-600">
+  <span className="text-green-700/80 font-medium">
+    Recent Advancement and Modernization
+  </span>{" "}
+  in Sustainable Intelligent Technologies & Applications
+</p>
+
 </div>
         </div>
 
@@ -345,9 +348,10 @@ const handleOtpChange = async (e, index) => {
         </form>
 
         {/* Footer */}
-        <div className="mt-8 text-center text-sm text-gray-500">
-          © 2026 CARE — Towards Sustainable Research Evaluation 🌱
-        </div>
+        <div className="mt-8 text-center text-xs text-gray-500">
+  © 2026 RAMSITA — Towards Sustainable Research Evaluation
+</div>
+
       </div>
     </div>
     </div>
