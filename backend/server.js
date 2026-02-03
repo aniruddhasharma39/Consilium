@@ -1674,7 +1674,7 @@ app.get("/api/admin/student-coordinator", async (req, res) => {
     const coordinator = await StudentCoordinator.findOne({
       eventId: eventId,
       trackId: trackId,
-    }).select("name email phone");
+    }).select("_id name email phone trackId");
 
     return res.json({
       success: true,
