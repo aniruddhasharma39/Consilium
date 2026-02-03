@@ -1472,166 +1472,177 @@ const step4Valid =
         {/* Step 4 Participants */}
         {activeStep === 4 && (
   <div className="max-w-4xl">
-    <h2 className="text-xl font-semibold mb-4">
-      Student Coordinator
-    </h2>
+  <h2 className="text-xl font-semibold mb-4">
+    Student Coordinator
+  </h2>
 
-    <div className="grid sm:grid-cols-2 gap-4">
-      <input
-        placeholder="Name"
-        value={studentForm.name}
-        onChange={(e) =>
-          setStudentForm({ ...studentForm, name: e.target.value })
-        }
-        className="border px-3 py-2 rounded"
-      />
+  {/* ---- FORM ---- */}
+  <div className="grid sm:grid-cols-2 gap-4">
+    <input
+      placeholder="Name"
+      value={studentForm.name}
+      onChange={(e) =>
+        setStudentForm({ ...studentForm, name: e.target.value })
+      }
+      className="border px-3 py-2 rounded"
+    />
 
-      <input
-        placeholder="Email"
-        value={studentForm.email}
-        onChange={(e) =>
-          setStudentForm({ ...studentForm, email: e.target.value })
-        }
-        className="border px-3 py-2 rounded"
-      />
+    <input
+      placeholder="Email"
+      value={studentForm.email}
+      onChange={(e) =>
+        setStudentForm({ ...studentForm, email: e.target.value })
+      }
+      className="border px-3 py-2 rounded"
+    />
 
-      <input
-        placeholder="Phone"
-        value={studentForm.phone}
-        onChange={(e) =>
-          setStudentForm({ ...studentForm, phone: e.target.value })
-        }
-        className="border px-3 py-2 rounded"
-      />
+    <input
+      placeholder="Phone"
+      value={studentForm.phone}
+      onChange={(e) =>
+        setStudentForm({ ...studentForm, phone: e.target.value })
+      }
+      className="border px-3 py-2 rounded"
+    />
 
-      <input
-        placeholder="Password (auto if empty)"
-        value={studentForm.password}
-        onChange={(e) =>
-          setStudentForm({ ...studentForm, password: e.target.value })
-        }
-        className="border px-3 py-2 rounded"
-      />
+    <input
+      placeholder="Password (auto if empty)"
+      value={studentForm.password}
+      onChange={(e) =>
+        setStudentForm({ ...studentForm, password: e.target.value })
+      }
+      className="border px-3 py-2 rounded"
+    />
 
-      <select
-        value={studentForm.trackId}
-        onChange={(e) =>
-          setStudentForm({ ...studentForm, trackId: e.target.value })
-        }
-        className="border px-3 py-2 rounded sm:col-span-2"
+    <select
+      value={studentForm.trackId}
+      onChange={(e) =>
+        setStudentForm({ ...studentForm, trackId: e.target.value })
+      }
+      className="border px-3 py-2 rounded sm:col-span-2"
+    >
+      <option value="">Assign Track</option>
+      {event.tracks.map((tr) => (
+        <option key={tr.id} value={tr.id}>
+          {tr.title}
+        </option>
+      ))}
+    </select>
+  </div>
+
+  {/* ---- ACTION BUTTON ---- */}
+  <div className="mt-4">
+    {studentForm.id ? (
+      <button
+        onClick={updateStudent}
+        className="px-4 py-2 bg-yellow-500 text-white rounded"
       >
-        <option value="">Assign Track</option>
-        {event.tracks.map((tr) => (
-          <option key={tr.id} value={tr.id}>
-            {tr.title}
-          </option>
-        ))}
-      </select>
-    </div>
+        Update Student
+      </button>
+    ) : (
+      <button
+        onClick={addStudentCoordinator}
+        className="px-4 py-2 bg-green-600 text-white rounded"
+      >
+        Add Student Coordinator
+      </button>
+    )}
+  </div>
 
-    <div className="mt-4">
-      {studentForm.id ? (
-        <button
-          onClick={updateStudent}
-          className="px-4 py-2 bg-yellow-500 text-white rounded"
+  {/* ---- LIST BY TRACK ---- */}
+  <div className="mt-6 space-y-4">
+    {event.tracks.map((tr) => {
+      const coordinator = scByTrack[tr.id];
+
+      return (
+        <div
+          key={tr.id}
+          className="border border-green-200 rounded-lg p-4 bg-green-50"
         >
-          Update Student
-        </button>
-      )}
-    </div>
+          <h3 className="font-semibold text-green-800 mb-2">
+            Track: {tr.title}
+          </h3>
 
-    <div className="mt-6 space-y-4">
-  {event.tracks.map((tr) => {
-    const coordinator = scByTrack[tr.id];
+          {coordinator ? (
+            <div className="flex justify-between items-start border rounded-md p-4 bg-white">
+              <div className="space-y-1">
+                <p className="font-semibold text-gray-800">
+                  {coordinator.name}
+                </p>
 
+                <p className="text-sm text-gray-600">
+                  📧 {coordinator.email}
+                </p>
 
-    return (
-      <div
-        key={tr.id}
-        className="border border-green-200 rounded-lg p-4 bg-green-50"
-      >
-        <h3 className="font-semibold text-green-800 mb-2">
-          Track: {tr.title}
-        </h3>
+                <p className="text-sm text-gray-600">
+                  📞 {coordinator.phone}
+                </p>
 
-        {coordinator ? (
-          <div className="flex justify-between items-start border rounded-md p-4 bg-white">
-  <div className="space-y-1">
-    <p className="font-semibold text-gray-800">
-      {coordinator.name}
-    </p>
+                <p className="text-sm text-gray-500 italic">
+                  🔐 Password: •••••••• (hidden)
+                </p>
 
-    <p className="text-sm text-gray-600">
-      📧 {coordinator.email}
-    </p>
+                <p className="text-sm text-gray-700">
+                  🧭 Track:{" "}
+                  <span className="font-medium">{tr.title}</span>
+                </p>
+              </div>
 
-    <p className="text-sm text-gray-600">
-      📞 {coordinator.phone}
-    </p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() =>
+                    setStudentForm({
+                      id: coordinator._id,
+                      name: coordinator.name,
+                      email: coordinator.email,
+                      phone: coordinator.phone,
+                      password: "",
+                      trackId: tr.id,
+                    })
+                  }
+                  className="text-blue-600 text-sm font-medium"
+                >
+                  Edit
+                </button>
 
-    <p className="text-sm text-gray-500 italic">
-      🔐 Password: •••••••• (hidden)
-    </p>
+                <button
+                  onClick={async () => {
+                    if (!confirm("Delete student coordinator?")) return;
 
-    <p className="text-sm text-gray-700">
-      🧭 Track: <span className="font-medium">{tr.title}</span>
-    </p>
-  </div>
+                    await fetch(
+                      `${API_BASE}/api/admin/student-coordinator`,
+                      {
+                        method: "DELETE",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          eventId: event._id,
+                          trackId: tr.id,
+                        }),
+                      }
+                    );
 
-  <div className="flex gap-3">
-    <button
-      onClick={() => {
-        setStudentForm({
-          id: coordinator._id,      // 🔑 important
-          name: coordinator.name,
-          email: coordinator.email,
-          phone: coordinator.phone,
-          password: "",             // never prefill real password
-          trackId: tr.id,
-        });
-      }}
-      className="text-blue-600 text-sm font-medium"
-    >
-      Edit
-    </button>
-
-    <button
-      onClick={async () => {
-        if (!confirm("Delete student coordinator?")) return;
-
-        await fetch(
-          `${API_BASE}/api/admin/student-coordinator`,
-          {
-            method: "DELETE",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              eventId: event._id,
-              trackId: tr.id,
-            }),
-          }
-        );
-
-        // 🔄 refresh local map
-        setScByTrack(prev => ({ ...prev, [tr.id]: null }));
-      }}
-      className="text-red-600 text-sm font-medium"
-    >
-      Delete
-    </button>
+                    setScByTrack((prev) => ({
+                      ...prev,
+                      [tr.id]: null,
+                    }));
+                  }}
+                  className="text-red-600 text-sm font-medium"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="text-sm text-gray-500 italic">
+              No student coordinator assigned for this track
+            </div>
+          )}
+        </div>
+      );
+    })}
   </div>
 </div>
 
-        ) : (
-          <div className="text-sm text-gray-500 italic">
-            No student coordinator assigned for this track
-          </div>
-        )}
-      </div>
-    );
-  })}
-</div>
-
-  </div>
 )}
 
 
