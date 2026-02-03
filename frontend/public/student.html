@@ -459,7 +459,7 @@ const studentEmail = sessionStorage.getItem("care_email");
         window.location.href = "/login";
       }
 
-      const API_BASE = "http://localhost:5000";
+      const API_BASE = "https://care-production-d500.up.railway.app";
 
 let eventId = null;
 let trackId = null;
@@ -501,7 +501,7 @@ function renderSessionChairs() {
 async function getProofStatus(participantId) {
   try {
     const res = await fetch(
-      `http://localhost:5001/api/proof/${participantId}`
+      `https://care-production-d500.up.railway.app/api/proof/${participantId}`
     );
     if (!res.ok) return null;
     return await res.json();
@@ -624,7 +624,7 @@ document.getElementById("proofForm").addEventListener("submit", async (e) => {
 
   try {
     const res = await fetch(
-      "http://localhost:5001/api/proof/upload",
+      "https://care-production-d500.up.railway.app/api/proof/upload",
       {
         method: "POST",
         body: formData,
