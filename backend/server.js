@@ -26,22 +26,27 @@ app.use("/api/proof", proofRoutes);
 app.use(express.urlencoded({ extended: true }));
 
 const mailTransporter = nodemailer.createTransport({
-  service: "gmail",
+  host: "smtp.gmail.com",
+  port: 587,          // ⬅️ CHANGE
+  secure: false,      // ⬅️ CHANGE (must be false for 587)
   auth: {
     user: process.env.MAIL_USER,
-    pass: process.env.MAIL_PASS, // APP PASSWORD
+    pass: process.env.MAIL_PASS, // Gmail APP PASSWORD
   },
-  pool: true,
-  maxConnections: 5,
-  maxMessages: 100,
+  tls: {
+    rejectUnauthorized: false,   // ⬅️ IMPORTANT for Railway
+  },
+  connectionTimeout: 10000,      // ⬅️ reduce hang time
 });
+
 mailTransporter.verify((err, success) => {
   if (err) {
     console.error("❌ MAIL TRANSPORT ERROR:", err);
   } else {
-    console.log("✅ Mail server ready");
+    console.log("✅ Mail transporter ready");
   }
 });
+
 
 
 app.use(express.json({ limit: "25mb" }));
