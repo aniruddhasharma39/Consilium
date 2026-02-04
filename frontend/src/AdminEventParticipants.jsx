@@ -216,7 +216,7 @@ const exportParticipantsCSV = () => {
   const link = document.createElement("a");
 
   link.href = url;
-  link.download = `participants_track_${trackId}.csv`;
+  link.download = `participants_${selectedTrack}_top${topNPerTrack || "all"}.csv`;
   link.click();
 
   URL.revokeObjectURL(url);
@@ -229,8 +229,8 @@ const exportParticipantsXLSX = () => {
   }
 
   // ✅ SAME logic as PDF
-  const trackName =
-    filteredParticipants[0]?.trackName || "All Tracks";
+  const trackName = finalParticipants[0]?.trackName || "All Tracks";
+
 
   const rows = finalParticipants.map((p, index) => {
     const marks =
@@ -602,7 +602,7 @@ const exportParticipantsPDF = () => {
 <div className="space-y-3">
 
   {/* EMPTY STATE */}
-  {filteredParticipants.length === 0 && (
+  {finalParticipants.length === 0 && (
     <div className="p-6 bg-white border border-dashed border-green-200 rounded-xl text-center text-gray-500">
       No participants found for this track.
     </div>
