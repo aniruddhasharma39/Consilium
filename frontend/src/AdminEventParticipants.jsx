@@ -3,6 +3,8 @@ import { useParams, useNavigate } from "react-router-dom";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+const [topLimit, setTopLimit] = useState(0);
+
 
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000";
@@ -33,6 +35,8 @@ const [filterBranch, setFilterBranch] = useState("");
 const [filterMode, setFilterMode] = useState("");
 const [marksRange, setMarksRange] = useState([0, 100]);
 const [showFilters, setShowFilters] = useState(false);
+const [topLimit, setTopLimit] = useState(0);
+
 
 
 
