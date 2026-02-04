@@ -25,7 +25,6 @@ const [selectedParticipant, setSelectedParticipant] = useState(null);
 // sorting
 const [sortBy, setSortBy] = useState("");
 const [sortOrder, setSortOrder] = useState("asc");
-const [topLimit, setTopLimit] = useState(0);
 
 // filtering
 const [filterTrack, setFilterTrack] = useState("ALL");
@@ -62,27 +61,29 @@ const [showFilters, setShowFilters] = useState(false);
 
   const trackMap = {};
 
-  // group by track
   list.forEach((p) => {
     const marks = p.assessment?.total;
-    if (typeof marks !== "number") return; // skip pending
+    if (typeof marks !== "number") return;
 
-    const key = p.trackId || p.trackName;
+    const key = p.trackId || p.trackName || "UNKNOWN";
+
     if (!trackMap[key]) trackMap[key] = [];
     trackMap[key].push(p);
   });
 
-  // sort each track & pick top N
   let result = [];
-  Object.values(trackMap).forEach((arr) => {
-    const sorted = [...arr].sort(
+
+  Object.values(trackMap).forEach((trackParticipants) => {
+    trackParticipants.sort(
       (a, b) => b.assessment.total - a.assessment.total
     );
-    result.push(...sorted.slice(0, n));
+
+    result.push(...trackParticipants.slice(0, n));
   });
 
   return result;
 };
+
 
 
 const filteredParticipants = participants
@@ -142,12 +143,17 @@ const filteredParticipants = participants
 const finalParticipants = getTopNPerTrack(
   filteredParticipants,
   topNPerTrack
+).sort(
+  (a, b) =>
+    (b.assessment?.total ?? -1) -
+    (a.assessment?.total ?? -1)
 );
 
 
 
+
 const exportData = () =>
-  filteredParticipants.map((p) => ({
+  finalParticipants.map((p) => ({
     "Paper ID": p.paperId,
     "Presenter Name": p.presenterName,
     "Institute": p.institute || "",
@@ -158,7 +164,7 @@ const exportData = () =>
 const trackName =  filteredParticipants[0]?.trackName || "Track";
 
 const exportParticipantsCSV = () => {
-  if (!filteredParticipants.length) {
+  if (!finalParticipants.length) {
     alert("No participants to export");
     return;
   }
@@ -176,7 +182,7 @@ const exportParticipantsCSV = () => {
     "Marks",
   ];
 
-  const rows = filteredParticipants.map((p, index) => [
+  const rows = finalParticipants.map((p, index) => [
     index + 1,
     p.paperId,
     p.paperTitle,
@@ -217,7 +223,7 @@ const exportParticipantsCSV = () => {
 };
 
 const exportParticipantsXLSX = () => {
-  if (!filteredParticipants.length) {
+  if (!finalParticipants.length){
     alert("No participants to export");
     return;
   }
@@ -226,7 +232,7 @@ const exportParticipantsXLSX = () => {
   const trackName =
     filteredParticipants[0]?.trackName || "All Tracks";
 
-  const rows = filteredParticipants.map((p, index) => {
+  const rows = finalParticipants.map((p, index) => {
     const marks =
       typeof p.assessment?.total === "number"
         ? p.assessment.total
@@ -282,7 +288,7 @@ const exportParticipantsXLSX = () => {
 
 
 const exportParticipantsPDF = () => {
-  if (!filteredParticipants.length) {
+  if (!finalParticipants.length) {
     alert("No participants to export");
     return;
   }
@@ -340,7 +346,7 @@ const exportParticipantsPDF = () => {
   y += 10;
 
   /* ================= TABLE ================= */
-  const tableRows = filteredParticipants.map((p, index) => {
+  const tableRows = finalParticipants.map((p, index) => {
     const marks =
       typeof p.assessment?.total === "number"
         ? p.assessment.total
@@ -603,7 +609,7 @@ const exportParticipantsPDF = () => {
   )}
 
   {/* PARTICIPANTS */}
-  {filteredParticipants.map((p, i) => (
+  {finalParticipants.map((p, i) => (
     <div
       key={p._id}
       onClick={() => setSelectedParticipant(p)}
