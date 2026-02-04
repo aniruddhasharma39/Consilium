@@ -2371,15 +2371,24 @@ function TrackDetails({
 
 
 const saveMeetingLink = async () => {
+  const cleaned =
+    meetingLink.startsWith("http")
+      ? meetingLink
+      : `https://${meetingLink}`;
+
   await fetch(
     `${API_BASE}/api/event/${eventId}/track/${track.id}/meeting-link`,
     {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ meetingLink }),
+      body: JSON.stringify({ meetingLink: cleaned }),
     }
   );
+
+  setMeetingLink(cleaned); // ✅ ADD THIS
 };
+
+
 
 const filteredParticipants = participants
   .filter((p) => {
@@ -2838,27 +2847,24 @@ const submissionUrl =
         </button>
       ) : (
         <button
-          onClick={async () => {
-            await saveMeetingLink();
-            setIsEditingMeetingLink(false);
-          }}
-          className="px-4 py-2 rounded-md text-sm font-semibold
-                     bg-blue-600 text-white hover:bg-blue-700 transition"
-        >
-          Update
-        </button>
+  disabled={!meetingLink.trim()}
+  onClick={async () => {
+    await saveMeetingLink();
+    setIsEditingMeetingLink(false);
+  }}
+  className={`px-4 py-2 rounded-md text-sm font-semibold ${
+    !meetingLink.trim()
+      ? "bg-gray-300 cursor-not-allowed"
+      : "bg-blue-600 text-white hover:bg-blue-700"
+  }`}
+>
+  Update
+</button>
+
       )}
     </div>
   </div>
 </div>
-
-
-
-
-
-
-
-      {/* SESSION CHAIRS */}
       {/* SESSION CHAIRS */}
 <div className="grid sm:grid-cols-2 gap-4 mb-6">
   {chairs.map((c) => (
@@ -3314,7 +3320,8 @@ function TrackCard({
 
     const handleCopyMeetingLink = async () => {
   try {
-    await navigator.clipboard.writeText(track.meetingLink);
+    await navigator.clipboard.writeText(normalizedMeetingLink);
+
     setCopied(true);
 
     setTimeout(() => {
@@ -3324,6 +3331,13 @@ function TrackCard({
     console.error("Copy failed", err);
   }
 };
+
+const normalizedMeetingLink =
+  track?.meetingLink
+    ? track.meetingLink.startsWith("http")
+      ? track.meetingLink
+      : `https://${track.meetingLink}`
+    : "";
 
 
   return (
@@ -3380,34 +3394,32 @@ function TrackCard({
   >
     {/* Link text */}
     <a
-      href={track.meetingLink}
-      target="_blank"
-      rel="noreferrer"
-      className="
-        text-sm text-emerald-900
-        truncate max-w-[260px]
-        hover:underline
-      "
-      title={track.meetingLink}
-    >
-      {track.meetingLink}
-    </a>
+  href={normalizedMeetingLink}
+  target="_blank"
+  rel="noopener noreferrer"
+  className="
+    text-sm text-emerald-900
+    truncate max-w-[260px]
+    hover:underline
+  "
+  title={normalizedMeetingLink}
+>
+  {normalizedMeetingLink}
+</a>
 
     {/* Join button */}
     <a
-      href={track.meetingLink}
-      target="_blank"
-      rel="noreferrer"
-      className="
-        px-2.5 py-1 rounded-md
-        bg-emerald-600 text-white
-        text-xs font-semibold
-        hover:bg-emerald-700 transition
-        whitespace-nowrap
-      "
-    >
-      Join
-    </a>
+  href={normalizedMeetingLink}
+  target="_blank"
+  rel="noopener noreferrer"
+  className="px-2.5 py-1 rounded-md
+             bg-emerald-600 text-white
+             text-xs font-semibold
+             hover:bg-emerald-700 transition"
+>
+  Join
+</a>
+
 
     {/* Copy button */}
     <button
