@@ -179,28 +179,26 @@ const handleOtpChange = async (e, index) => {
       <div className="w-full max-w-xl bg-white/90 backdrop-blur-md border border-green-200 rounded-2xl shadow-xl p-10">
         {/* Logo */}
         <div className="text-center mb-8">
-          {/* RAMSITA HEADER */}
 {/* RAMSITA HEADER */}
-<div className="relative mb-10 flex items-center justify-center">
-  {/* LOGO: Positioned at the leftmost side */}
-  <div className="absolute left-0">
-    <img
-      src={ramsitaLogo}
-      alt="Logo"
-      className="w-16 h-16 md:w-20 md:h-20 object-contain"
-    />
-  </div>
+<div className="mb-10 flex flex-col items-center gap-4 md:flex-row md:items-center md:justify-center relative">
+  {/* Logo */}
+  <img
+    src={ramsitaLogo}
+    alt="Logo"
+    className="w-16 h-16 md:w-20 md:h-20 object-contain md:absolute md:left-0"
+  />
 
-  {/* TITLE: Centered perfectly relative to the container */}
-  <div className="text-center">
-    <h1 className="text-3xl md:text-4xl font-extrabold bg-gradient-to-r from-green-700 via-green-600 to-green-500 bg-clip-text text-transparent">
-      RAMSITA – 2026
-    </h1>
-  </div>
+  {/* Title */}
+  <h1 className="text-center text-2xl sm:text-3xl md:text-4xl font-extrabold
+                 bg-gradient-to-r from-green-700 via-green-600 to-green-500
+                 bg-clip-text text-transparent">
+    RAMSITA – 2026
+  </h1>
 </div>
 
+
 {/* SUBTITLE: Centered below */}
-<p className="mb-8 mx-auto max-w-lg text-center text-sm leading-relaxed text-gray-500 italic">
+<p className="mb-8 mx-auto max-w-lg text-center text-xs sm:text-sm leading-relaxed text-gray-500 italic px-2">
   <span className="text-green-700/80 font-semibold">
     Recent Advancement and Modernization in Sustainable Intelligent Technologies & Applications
   </span>
