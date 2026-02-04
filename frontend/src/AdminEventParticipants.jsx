@@ -143,11 +143,29 @@ const filteredParticipants = participants
 const finalParticipants = getTopNPerTrack(
   filteredParticipants,
   topNPerTrack
-).sort(
-  (a, b) =>
-    (b.assessment?.total ?? -1) -
-    (a.assessment?.total ?? -1)
 );
+
+const participantsWithRank = (() => {
+  const trackCounters = {};
+  const result = [];
+
+  finalParticipants.forEach((p) => {
+    const trackKey = p.trackId || p.trackName || "UNKNOWN";
+
+    if (!trackCounters[trackKey]) {
+      trackCounters[trackKey] = 1;
+    }
+
+    result.push({
+      ...p,
+      trackRank: trackCounters[trackKey],
+    });
+
+    trackCounters[trackKey] += 1;
+  });
+
+  return result;
+})();
 
 
 
@@ -164,13 +182,13 @@ const exportData = () =>
 const trackName =  filteredParticipants[0]?.trackName || "Track";
 
 const exportParticipantsCSV = () => {
-  if (!finalParticipants.length) {
+  if (!participantsWithRank.length) {
     alert("No participants to export");
     return;
   }
 
   const headers = [
-    "S.No",
+    "Track Rank",
     "Paper ID",
     "Paper Title",
     "Track Name",
@@ -182,8 +200,8 @@ const exportParticipantsCSV = () => {
     "Marks",
   ];
 
-  const rows = finalParticipants.map((p, index) => [
-    index + 1,
+  const rows = participantsWithRank.map((p) => [
+    p.trackRank,
     p.paperId,
     p.paperTitle,
     p.trackName,
@@ -231,15 +249,14 @@ const exportParticipantsXLSX = () => {
   // ✅ SAME logic as PDF
   const trackName = finalParticipants[0]?.trackName || "All Tracks";
 
-
-  const rows = finalParticipants.map((p, index) => {
+  const rows = participantsWithRank.map((p) => {
     const marks =
       typeof p.assessment?.total === "number"
         ? p.assessment.total
         : "Pending";
 
     return {
-      "S.No": index + 1,
+      "Track Rank": p.trackRank,
       "Paper ID": p.paperId,
       "Paper Title": p.paperTitle,
       "Track Name": p.trackName,
@@ -288,7 +305,7 @@ const exportParticipantsXLSX = () => {
 
 
 const exportParticipantsPDF = () => {
-  if (!finalParticipants.length) {
+  if (!participantsWithRank.length) {
     alert("No participants to export");
     return;
   }
@@ -334,9 +351,9 @@ const exportParticipantsPDF = () => {
   let y = 40;
   doc.setFontSize(10);
   doc.setTextColor(31, 41, 55);
-
   const trackName =
-    filteredParticipants[0]?.trackName || "All Tracks";
+  participantsWithRank[0]?.trackName || "All Tracks";
+
 
   doc.text(
     `Track: ${selectedTrack === "ALL" ? "All" : selectedTrack} – ${trackName}`,
@@ -346,14 +363,14 @@ const exportParticipantsPDF = () => {
   y += 10;
 
   /* ================= TABLE ================= */
-  const tableRows = finalParticipants.map((p, index) => {
+  const tableRows = participantsWithRank.map((p) => {
     const marks =
       typeof p.assessment?.total === "number"
         ? p.assessment.total
         : "Pending";
 
     return [
-      index + 1,
+      p.trackRank,
       p.paperId,
       p.paperTitle,
       p.trackName,
@@ -367,7 +384,7 @@ const exportParticipantsPDF = () => {
   autoTable(doc, {
     startY: y,
     head: [[
-      "S.No",
+      "Track Rank",
       "Paper ID",
       "Paper Title",
       "Track",
@@ -503,7 +520,10 @@ const exportParticipantsPDF = () => {
         {/* Track */}
         <select
           value={filterTrack}
-          onChange={(e) => setFilterTrack(e.target.value)}
+          onChange={(e) => {
+            setFilterTrack(e.target.value);
+            setSelectedTrack(e.target.value);
+          }}
           className="border rounded-lg px-3 py-1.5 text-sm"
         >
           <option value="ALL">All Tracks</option>
@@ -609,7 +629,7 @@ const exportParticipantsPDF = () => {
   )}
 
   {/* PARTICIPANTS */}
-  {finalParticipants.map((p, i) => (
+  {participantsWithRank.map((p) => (
     <div
       key={p._id}
       onClick={() => setSelectedParticipant(p)}
@@ -625,7 +645,9 @@ const exportParticipantsPDF = () => {
       <div className="flex-1 min-w-0">
 
         <div className="flex items-center gap-3">
-          <span className="text-xs text-gray-400">#{i + 1}</span>
+          <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">
+            Rank {p.trackRank}
+          </span>
           <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">
             {p.paperId}
           </span>
