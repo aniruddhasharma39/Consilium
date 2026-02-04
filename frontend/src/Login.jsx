@@ -193,7 +193,7 @@ const handleOtpChange = async (e, index) => {
 
   {/* TITLE: Centered perfectly relative to the container */}
   <div className="text-center">
-    <h1 className="text-3xl md:text-4xl font-extrabold bg-gradient-to-r from-green-800 via-green-700 to-green-600 bg-clip-text text-transparent">
+    <h1 className="text-3xl md:text-4xl font-extrabold bg-gradient-to-r from-green-700 via-green-600 to-green-500 bg-clip-text text-transparent">
       RAMSITA – 2026
     </h1>
   </div>
@@ -202,9 +202,8 @@ const handleOtpChange = async (e, index) => {
 {/* SUBTITLE: Centered below */}
 <p className="mb-8 mx-auto max-w-lg text-center text-sm leading-relaxed text-gray-500 italic">
   <span className="text-green-700/80 font-semibold">
-    Recent Advancement and Modernization
-  </span>{" "}
-  in Sustainable Intelligent Technologies & Applications
+    Recent Advancement and Modernization in Sustainable Intelligent Technologies & Applications
+  </span>
 </p>
 
 </div>
