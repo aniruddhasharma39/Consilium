@@ -3,8 +3,6 @@ import { useParams, useNavigate } from "react-router-dom";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-const [topLimit, setTopLimit] = useState(0);
-
 
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000";
@@ -35,8 +33,6 @@ const [filterBranch, setFilterBranch] = useState("");
 const [filterMode, setFilterMode] = useState("");
 const [marksRange, setMarksRange] = useState([0, 100]);
 const [showFilters, setShowFilters] = useState(false);
-const [topLimit, setTopLimit] = useState(0);
-
 
 
 
@@ -310,6 +306,7 @@ const exportParticipantsXLSX = () => {
 
 const exportParticipantsPDF = () => {
   if (!participantsWithRank.length) {
+
     alert("No participants to export");
     return;
   }
@@ -503,16 +500,6 @@ const exportParticipantsPDF = () => {
           <option value="desc">Descending</option>
         </select>
 
-        <select
-          value={topLimit}
-          onChange={(e) => setTopLimit(Number(e.target.value))}
-          className="border rounded-lg px-3 py-1.5 text-sm"
-        >
-          <option value={0}>Show all</option>
-          <option value={2}>Top 2</option>
-          <option value={3}>Top 3</option>
-          <option value={5}>Top 5</option>
-        </select>
       </div>
 
       {/* FILTERING */}
