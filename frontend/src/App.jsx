@@ -693,7 +693,7 @@ const addStudentCoordinator = async () => {
     return;
   }
 
-  await fetch(`${API_BASE}/api/admin/student-coordinator`, {
+  await fetch(`${API_BASE}/api/admin/events`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
