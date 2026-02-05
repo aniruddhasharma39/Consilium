@@ -693,18 +693,26 @@ const addStudentCoordinator = async () => {
     return;
   }
 
-  await fetch(`${API_BASE}/api/admin/events`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      name,
-      email,
-      phone,
-      password,
-      eventId: event._id,
-      trackId,
-    }),
-  });
+  const res = await fetch(`${API_BASE}/api/admin/student-coordinator`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    name,
+    email,
+    phone,
+    password,
+    eventId: event._id,
+    trackId,
+  }),
+});
+
+const data = await res.json();
+
+if (!res.ok || !data.success) {
+  alert(data.message || "Failed to add student coordinator");
+  return;
+}
+
 
   // 🔄 refetch only this track
   const res = await fetch(
