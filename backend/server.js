@@ -1682,15 +1682,23 @@ app.get("/api/admin/participants", async (req, res) => {
   }
 });
 app.delete("/api/admin/student-coordinator", async (req, res) => {
-  const { eventId, trackId } = req.body;
+  try {
+    const { eventId, trackId } = req.body;
 
-  if (!eventId || !trackId) {
-    return res.status(400).json({ success: false });
+    if (!eventId || !trackId) {
+      return res.status(400).json({ success: false });
+    }
+
+    await StudentCoordinator.deleteOne({
+      eventId: String(eventId),
+      trackId: String(trackId),
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error("❌ Delete student coordinator error:", err);
+    res.status(500).json({ success: false });
   }
-
-  await StudentCoordinator.deleteOne({ eventId, trackId });
-
-  res.json({ success: true });
 });
 
 app.put("/api/admin/student-coordinator", async (req, res) => {
@@ -1729,10 +1737,11 @@ app.get("/api/admin/student-coordinator", async (req, res) => {
     }
 
     const coordinator = await StudentCoordinator.findOne({
-      eventId: eventId,
-      trackId: trackId,
+      eventId: String(eventId),
+      trackId: String(trackId),
     }).select("_id name email phone trackId");
 
+    // 🔒 HARD NULL STATE
     return res.json({
       success: true,
       coordinator: coordinator || null,
@@ -1742,7 +1751,6 @@ app.get("/api/admin/student-coordinator", async (req, res) => {
     return res.status(500).json({ success: false });
   }
 });
-
 
 // ================= UPDATE TRACK MEETING LINK =================
 app.put(
