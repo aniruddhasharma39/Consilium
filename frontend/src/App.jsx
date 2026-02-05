@@ -920,15 +920,11 @@ const deleteStudent = (id) => {
   });
 };
 
-
 const step4Valid =
   Array.isArray(event.tracks) &&
   event.tracks.length > 0 &&
-  event.tracks.every((tr) =>
-    event.studentCoordinators.some(
-      (s) => String(s.trackId) === String(tr.id)
-    )
-  );
+  event.tracks.every((tr) => scByTrack[tr.id] !== null);
+
 
 
 
