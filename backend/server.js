@@ -149,7 +149,6 @@ const EventSchema = new mongoose.Schema(
     tracks: [TrackSchema],
     sessionChairs: Array,
     participants: Object,
-    studentCoordinators: Array,
   },
   { timestamps: true }
 );
@@ -873,59 +872,8 @@ for (const db of dbChairs) {
       }
     }
 
-    /* ===================== STUDENT COORDINATOR SYNC ===================== */
-
-    const incomingStudents = incoming.studentCoordinators || [];
-
-    const normalizedStudents = incomingStudents.map(s => ({
-      ...s,
-      email: s.email.toLowerCase().trim(),
-    }));
-
-    const dbStudents = await StudentCoordinator.find({ eventId });
-
-    const dbStudentMap = new Map(
-      dbStudents.map(s => [`${s.email}-${s.trackId}`, s])
-    );
-
-    const incomingStudentKeys = new Set(
-      normalizedStudents.map(s => `${s.email}-${s.trackId}`)
-    );
-
-    // UPSERT STUDENTS
-    for (const s of normalizedStudents) {
-      const key = `${s.email}-${s.trackId}`;
-
-      if (!dbStudentMap.has(key)) {
-        await StudentCoordinator.create({
-          name: s.name,
-          email: s.email,
-          phone: s.phone,
-          passwordHash: hashPassword(s.password),
-          trackId: s.trackId,
-          eventId,
-        });
-      } else {
-        await StudentCoordinator.updateOne(
-          { email: s.email, trackId: s.trackId, eventId },
-          {
-            $set: {
-              name: s.name,
-              phone: s.phone,
-            },
-          }
-        );
-      }
-    }
-
-    // DELETE REMOVED STUDENTS
-    for (const db of dbStudents) {
-      const key = `${db.email}-${db.trackId}`;
-      if (!incomingStudentKeys.has(key)) {
-        await StudentCoordinator.deleteOne({ _id: db._id });
-      }
-    }
-
+   
+    
     /* ===================== EVENT UPDATE ===================== */
 
   const updatePayload = {};
