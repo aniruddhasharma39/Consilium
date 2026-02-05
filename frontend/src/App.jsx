@@ -3254,7 +3254,11 @@ const submissionUrl =
         colSpan={2}
         className="border px-3 py-4 text-center text-sm text-gray-500 italic"
       >
-        No assessment data available
+        
+        <td className="border px-3 py-2">Total</td>
+        <td className="border px-3 py-2 text-center">
+         {selectedParticipant.assessment.total??"Not Available"}
+        </td>
       </td>
     </tr>
   )}
@@ -3594,6 +3598,8 @@ function AssessmentModal({
   persistParticipants,
 }) {
   const [savedMsg, setSavedMsg] = React.useState(false);
+  const [showMarks, setShowMarks] = React.useState(false);
+
 
   const [assessmentMode, setAssessmentMode] = React.useState("criteria");
   const [isDirty, setIsDirty] = React.useState(false);
@@ -3623,6 +3629,16 @@ const timerRef = React.useRef(null);
 };
 
   /* ---------- LOAD PARTICIPANT ---------- */
+  React.useEffect(() => {
+  if (!showMarks) return;
+
+  const timer = setTimeout(() => {
+    setShowMarks(false);
+  }, 1000);
+
+  return () => clearTimeout(timer);
+}, [showMarks]);
+
 
 React.useEffect(() => {
   if (!participants?.length) return;
@@ -3673,7 +3689,7 @@ React.useEffect(() => {
     clearInterval(timerRef.current);
     timerRef.current = null;
   }
-}, [currentIndex]);
+}, [open]);
 
 
 
@@ -3756,6 +3772,9 @@ const handleSaveMarks = async () => {
 
 
 const startTimer = () => {
+    setIsDirty(false);
+
+
   if (timerRunning) return;
 
   setTimerRunning(true);
@@ -4096,7 +4115,7 @@ const normalizeCriteriaValue = (raw, max = 10) => {
             : "Criteria disabled in direct marking"}
         </div>
 
-       {assessmentMode === "criteria" && (
+{assessmentMode === "criteria" && (
   <div className="space-y-4 mb-4">
     {ASSESSMENT_CRITERIA.map((label, i) => (
       <div
@@ -4108,12 +4127,13 @@ const normalizeCriteriaValue = (raw, max = 10) => {
           {i + 1}. {label}
         </div>
 
-        {/* Marks input */}
+        {/* Fixed-width masked input */}
         <input
-          type="number"
+          type={showMarks ? "number" : "password"}
           min={0}
           max={10}
           value={form.criteria[i]}
+          disabled={assessmentMode !== "criteria"}
           onChange={(e) => setCriteria(i, e.target.value)}
           onBlur={() => {
             const arr = [...form.criteria];
@@ -4131,40 +4151,70 @@ const normalizeCriteriaValue = (raw, max = 10) => {
             }));
           }}
           onFocus={(e) => e.target.select()}
-          className={activeInput}
+          className={`
+            ${activeInput}
+            w-[100px]
+            text-center
+            tracking-widest
+          `}
         />
       </div>
     ))}
   </div>
 )}
 
+{/* TOTAL */}
+<div className="text-xs text-gray-500 mb-1">
+  {assessmentMode === "direct"
+    ? "Direct total marking enabled"
+    : "Total locked in criteria mode"}
+</div>
 
+<div className="mb-4 flex items-center gap-3">
+  <label className="text-sm font-medium">Total</label>
 
+  <input
+    type={showMarks ? "number" : "password"}
+    min={0}
+    max={50}
+    value={form.total}
+    disabled={assessmentMode === "criteria"}
+    onChange={(e) => setDirectTotal(e.target.value)}
+    className={`
+      ${assessmentMode === "direct"
+        ? "border border-gray-300 bg-white"
+        : "border border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed"}
+      rounded px-2 py-1
+      w-[100px]
+      text-center
+      tracking-widest
+    `}
+  />
 
-        {/* TOTAL */}
-        <div className="text-xs text-gray-500 mb-1">
-          {assessmentMode === "direct"
-            ? "Direct total marking enabled"
-            : "Total locked in criteria mode"}
-        </div>
+  <span className="text-sm text-gray-600">/ 50</span>
+</div>
+<div className="flex justify-between items-center mb-3">
+  <div className="text-sm text-gray-600">
+    Marks Visibility
+  </div>
 
-        <div className="mb-4 flex items-center gap-2">
-          <label>Total</label>
-          <input
-            type="number"
-            min={0}
-            max={50}
-            value={form.total}
-            disabled={assessmentMode === "criteria"}
-            onChange={(e) => setDirectTotal(e.target.value)}
-            className={
-              assessmentMode === "direct"
-                ? "border border-gray-300 rounded px-2 py-1 w-24 bg-white focus:ring-2 focus:ring-green-300"
-                : "border border-gray-200 rounded px-2 py-1 w-24 bg-gray-100 text-gray-400 cursor-not-allowed"
-            }
-          />
-          / 50
-        </div>
+  <button
+    type="button"
+    onClick={() => setShowMarks((v) => !v)}
+    className={`
+      px-4 py-1.5 rounded-md text-sm font-medium border
+      transition
+      ${showMarks
+        ? "bg-gray-100 text-gray-700 border-gray-300"
+        : "bg-white text-gray-600 border-gray-300 hover:bg-gray-50"}
+    `}
+  >
+    {showMarks ? "Hide Marks" : "Show Marks"}
+  </button>
+</div>
+<div className="text-sm text-gray-600">
+    Remarks
+  </div>
 
         {/* NOTES */}
         <textarea
