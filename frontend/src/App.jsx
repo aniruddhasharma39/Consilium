@@ -3708,7 +3708,7 @@ if (track?.assessmentLocked) {
   // NOTE: criteria intentionally cleared in direct mode
   criteria: Array(ASSESSMENT_CRITERIA.length).fill(0),
 }));
-
+  };
 
 
 const handleSaveMarks = async () => {
