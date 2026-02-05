@@ -372,6 +372,39 @@ app.post("/api/admin/events", async (req, res) => {
   }
 });
 
+app.post("/api/admin/student-coordinator", async (req, res) => {
+  try {
+    const { name, email, phone, password, eventId, trackId } = req.body;
+
+    if (!name || !email || !phone || !eventId || !trackId) {
+      return res.status(400).json({ success: false });
+    }
+
+    // ensure only one coordinator per track per event
+    const exists = await StudentCoordinator.findOne({ eventId, trackId });
+    if (exists) {
+      return res
+        .status(409)
+        .json({ success: false, message: "Coordinator already exists" });
+    }
+
+    await StudentCoordinator.create({
+      name,
+      email: email.toLowerCase().trim(),
+      phone,
+      passwordHash: hashPassword(password),
+      eventId,
+      trackId,
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false });
+  }
+});
+
+
 /* 2️⃣ Login (Admin + Session Chair) */
 app.post("/api/login", async (req, res) => {
   try {
