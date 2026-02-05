@@ -1,1 +1,1 @@
-This will introduce you to the project.
+VITE_API_BASE=https://care-production-d500.up.railway.app
