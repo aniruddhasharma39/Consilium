@@ -589,7 +589,58 @@ app.post("/api/auth/verify-otp", async (req, res) => {
     },
   });
 });
+// ADMIN: Update participant assessment (override)
+app.put("/api/admin/participants/:id/assessment", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { assessment } = req.body;
 
+    if (!assessment) {
+      return res.status(400).json({
+        success: false,
+        message: "Assessment payload required",
+      });
+    }
+
+    const participant = await Participant.findById(id);
+    if (!participant) {
+      return res.status(404).json({
+        success: false,
+        message: "Participant not found",
+      });
+    }
+
+    const criteria = Array.isArray(assessment.criteria)
+      ? assessment.criteria.map(n => Number(n) || 0)
+      : [];
+
+    const total =
+      typeof assessment.total === "number"
+        ? assessment.total
+        : criteria.reduce((a, b) => a + b, 0);
+
+    participant.assessment = {
+      criteria,
+      total,
+      notes: assessment.notes || "",
+      mode: criteria.length ? "criteria" : "direct",
+      evaluatedBy: "admin",
+      evaluatedAt: new Date(),
+    };
+
+    participant.status = "EVALUATED";
+
+    await participant.save();
+
+    res.json({ success: true, participant });
+  } catch (err) {
+    console.error("❌ Admin assessment update failed:", err);
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+});
 
 /* 3️⃣ Admin: Update Event (SAFE MERGE – NO DATA LOSS) */
 app.put("/api/admin/events/:id", async (req, res) => {
@@ -608,6 +659,7 @@ app.put("/api/admin/events/:id", async (req, res) => {
         message: "Event not found",
       });
     }
+
 
     /* ===================== SESSION CHAIR SYNC ===================== */
 
@@ -1934,3 +1986,11 @@ app.listen(PORT, "0.0.0.0", () => {
 });
 
 /* ------------------------------- Server Start --------------------------- */
+
+
+
+
+
+
+
+
