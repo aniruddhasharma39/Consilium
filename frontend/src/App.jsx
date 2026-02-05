@@ -713,13 +713,6 @@ if (!res.ok || !data.success) {
   return;
 }
 
-
-  // 🔄 refetch only this track
-  const res = await fetch(
-    `${API_BASE}/api/admin/student-coordinator?eventId=${event._id}&trackId=${trackId}`
-  );
-  const data = await res.json();
-
   setScByTrack(prev => ({
     ...prev,
     [trackId]: data.coordinator,
