@@ -20,6 +20,13 @@ import AdminEventParticipants from "./AdminEventParticipants";
 import ramsitaLogo from "./assets/ramsita-logo.png";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:5000";
+export const ASSESSMENT_CRITERIA = [
+  "Presentation Quality & Clarity",
+  "Significance & Relevance of Problem",
+  "Appropriateness of Methodology",
+  "Validity of Results & Conclusions",
+  "How effectively questions were addressed",
+];
 
 
 /* ----------------------------- Shared Header ----------------------------- */
@@ -901,15 +908,17 @@ const deleteStudent = (id) => {
   };
 
   const deleteParticipant = (trackId, participantId) => {
-    if (!confirm("Delete participant?")) return;
-    setEvent((ev) => {
-      const current = { ...(ev.participants || {}) };
-      current[trackId] = (current[trackId] || []).filter(
-        (p) => p.participantId !== participantId
-      );
-      return { ...ev, participants: current };
-    });
-  };
+  if (!confirm("Delete participant?")) return;
+
+  setEvent((ev) => {
+    const current = { ...(ev.participants || {}) };
+    current[trackId] = (current[trackId] || []).filter(
+      (p) => p.paperId !== participantId
+    );
+    return { ...ev, participants: current };
+  });
+};
+
 
 const step4Valid =
   Array.isArray(event.tracks) &&
@@ -2325,7 +2334,7 @@ function TrackDetails({
   const [filterInstitute, setFilterInstitute] = useState("");
   const [filterBranch, setFilterBranch] = useState("");
   const [filterMode, setFilterMode] = useState("");
-  const [marksRange, setMarksRange] = useState([0, 100]);
+  const [marksRange, setMarksRange] = useState([0, 50]);
   const [topLimit, setTopLimit] = useState(0); // 0 = no limit
   const [meetingLink, setMeetingLink] = useState(track.meetingLink || "");
   const [isEditingMeetingLink, setIsEditingMeetingLink] = useState(false);
@@ -3219,21 +3228,38 @@ const submissionUrl =
           </tr>
         </thead>
         <tbody>
-          {selectedParticipant.assessment.criteria.map((score, idx) => (
-            <tr key={idx}>
-              <td className="border px-3 py-2">Criteria {idx + 1}</td>
-              <td className="border px-3 py-2 text-center font-semibold">
-                {score}
-              </td>
-            </tr>
-          ))}
-          <tr className="bg-gray-100 font-bold">
-            <td className="border px-3 py-2">Total</td>
-            <td className="border px-3 py-2 text-center">
-              {selectedParticipant.assessment.total}
-            </td>
-          </tr>
-        </tbody>
+  {selectedParticipant.assessment?.criteria?.length ? (
+    <>
+      {selectedParticipant.assessment.criteria.map((score, idx) => (
+        <tr key={idx}>
+          <td className="border px-3 py-2">
+            {ASSESSMENT_CRITERIA[idx] ?? `Criteria ${idx + 1}`}
+          </td>
+          <td className="border px-3 py-2 text-center font-semibold">
+            {score}
+          </td>
+        </tr>
+      ))}
+
+      <tr className="bg-gray-100 font-bold">
+        <td className="border px-3 py-2">Total</td>
+        <td className="border px-3 py-2 text-center">
+          {selectedParticipant.assessment.total ?? 0}
+        </td>
+      </tr>
+    </>
+  ) : (
+    <tr>
+      <td
+        colSpan={2}
+        className="border px-3 py-4 text-center text-sm text-gray-500 italic"
+      >
+        No assessment data available
+      </td>
+    </tr>
+  )}
+</tbody>
+
       </table>
     }
     </div>
@@ -3573,15 +3599,17 @@ function AssessmentModal({
   const [isDirty, setIsDirty] = React.useState(false);
   const criteriaRefs = React.useRef([]);
 
+
   const [form, setForm] = React.useState({
     present: true,
-    criteria: [0, 0, 0, 0, 0],
+   criteria: Array(ASSESSMENT_CRITERIA.length).fill(0),
     total: 0,
     notes: "",
   });
   const DEFAULT_FORM = {
   present: true,
-  criteria: [0, 0, 0, 0, 0],
+ criteria: Array(ASSESSMENT_CRITERIA.length).fill(0),
+
   total: 0,
   notes: "",
 };
@@ -3924,59 +3952,48 @@ const normalizeCriteriaValue = (raw, max = 10) => {
             : "Criteria disabled in direct marking"}
         </div>
 
-        {assessmentMode === "criteria" && (
-          <div className="grid grid-cols-5 gap-3 mb-4">
-            {form.criteria.map((val, i) => (
-              <input
-                ref={(el) => (criteriaRefs.current[i] = el)}
-                type="number"
-                value={form.criteria[i]}
-                onChange={(e) => setCriteria(i, e.target.value)}
-                onBlur={() => {
-                  const arr = [...form.criteria];
+       {assessmentMode === "criteria" && (
+  <div className="space-y-4 mb-4">
+    {ASSESSMENT_CRITERIA.map((label, i) => (
+      <div
+        key={i}
+        className="grid grid-cols-1 md:grid-cols-[1fr_100px] gap-3 items-center"
+      >
+        {/* Criteria name */}
+        <div className="text-sm font-medium text-gray-800">
+          {i + 1}. {label}
+        </div>
 
-                  arr[i] = normalizeCriteriaValue(arr[i], 10);
+        {/* Marks input */}
+        <input
+          type="number"
+          min={0}
+          max={10}
+          value={form.criteria[i]}
+          onChange={(e) => setCriteria(i, e.target.value)}
+          onBlur={() => {
+            const arr = [...form.criteria];
+            arr[i] = normalizeCriteriaValue(arr[i], 10);
 
-                  const total = arr.reduce(
-                    (a, b) => a + Number(b || 0),
-                    0
-                  );
+            const total = arr.reduce(
+              (a, b) => a + Number(b || 0),
+              0
+            );
 
-                  setForm((f) => ({
-                    ...f,
-                    criteria: arr,
-                    total,
-                  }));
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
+            setForm((f) => ({
+              ...f,
+              criteria: arr,
+              total,
+            }));
+          }}
+          onFocus={(e) => e.target.select()}
+          className={activeInput}
+        />
+      </div>
+    ))}
+  </div>
+)}
 
-                    const arr = [...form.criteria];
-                    arr[i] = normalizeCriteriaValue(arr[i], 10);
-
-                    const total = arr.reduce(
-                      (a, b) => a + Number(b || 0),
-                      0
-                    );
-
-                    setForm((f) => ({
-                      ...f,
-                      criteria: arr,
-                      total,
-                    }));
-
-                    if (criteriaRefs.current[i + 1]) {
-                      criteriaRefs.current[i + 1].focus();
-                    }
-                  }
-                }}
-                onFocus={(e) => e.target.select()}
-                className={activeInput}
-              />
-            ))}
-          </div>
-        )}
 
 
         {/* TOTAL */}
@@ -4137,11 +4154,12 @@ function AssessmentSummary({ participants, onClose }) {
               <th className="border px-2 py-1">Presenter Name</th>
               <th className="border px-2 py-1">Paper ID</th>
               <th className="border px-2 py-1">Title</th>
-              <th className="border px-2 py-1">C1</th>
-              <th className="border px-2 py-1">C2</th>
-              <th className="border px-2 py-1">C3</th>
-              <th className="border px-2 py-1">C4</th>
-              <th className="border px-2 py-1">C5</th>
+              {ASSESSMENT_CRITERIA.map((c, i) => (
+  <th key={i} className="border px-2 py-1 text-xs">
+    {c}
+  </th>
+))}
+
               <th className="border px-2 py-1">Total</th>
             </tr>
           </thead>
@@ -4463,18 +4481,18 @@ const handleNext = () => {
 };
 
  const handleScheduleToLast = (idx) => {
-          setParticipants((prev) => {
-            const arr = [...prev];
-            const [moved] = arr.splice(idx, 1);
-            arr.push(moved);
-            return arr;
-          });
+  setParticipants((prev) => {
+    const arr = [...prev];
+    const [moved] = arr.splice(idx, 1);
+    arr.push(moved);
+    return arr;
+  });
 
-          // keep index in bounds
-          setCurrentIndex((prev) =>
-            prev >= participants.length - 1 ? participants.length - 2 : prev
-          );
-        };
+  // keep index valid
+  setAssessmentIndex((i) =>
+    i >= participants.length - 1 ? participants.length - 2 : i
+  );
+};
 
 
 
