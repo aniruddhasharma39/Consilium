@@ -1,1 +1,1 @@
-VITE_API_BASE=https://care-production-d500.up.railway.app
+
