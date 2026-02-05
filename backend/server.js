@@ -275,105 +275,90 @@ app.get("/favicon.ico", (_req, res) => {
 /* 1️⃣ Admin: Create Event */
 app.post("/api/admin/events", async (req, res) => {
   console.log("🔥 ADMIN EVENT CREATE API HIT 🔥");
+
   try {
     const eventData = req.body;
 
     const event = await Event.create(eventData);
-
     console.log("🚀 CREATE EVENT CALLED");
 
-for (const chair of eventData.sessionChairs || []) {
-  console.log("➡️ SESSION CHAIR LOOP HIT:", chair);
+    /* ===============================
+       SESSION CHAIRS (NO EMAIL)
+    =============================== */
+    for (const chair of eventData.sessionChairs || []) {
+      console.log("➡️ SESSION CHAIR LOOP HIT:", chair);
 
-  const email = chair.email?.trim().toLowerCase();
-  console.log("📧 Normalized email:", email);
+      const email = chair.email?.trim().toLowerCase();
+      console.log("📧 Normalized email:", email);
 
-  if (!email) {
-    console.log("⛔ Skipping: email missing");
-    continue;
-  }
+      if (!email) {
+        console.log("⛔ Skipping: email missing");
+        continue;
+      }
 
-  const exists = await SessionChair.findOne({
-    email,
-    eventId: event._id.toString(),
-  });
+      const exists = await SessionChair.findOne({
+        email,
+        eventId: event._id.toString(),
+      });
 
-  console.log("🔍 Exists in DB?", !!exists);
+      console.log("🔍 Exists in DB?", !!exists);
 
-  if (exists) {
-    console.log("⛔ Skipping: already exists");
-    continue;
-  }
+      if (exists) {
+        console.log("⛔ Skipping: already exists");
+        continue;
+      }
 
-  const tempPassword =
-    chair.password || Math.random().toString(36).slice(-8);
+      const tempPassword =
+        chair.password || Math.random().toString(36).slice(-8);
 
-  console.log("🔐 Temp password generated:", tempPassword);
+      console.log("🔐 Temp password generated:", tempPassword);
 
-  await SessionChair.create({
-    name: chair.name,
-    email,
-    phone: chair.phone,
-    type: chair.type,
-    passwordHash: hashPassword(tempPassword),
-    trackId: chair.trackId,
-    eventId: event._id.toString(),
-  });
+      await SessionChair.create({
+        name: chair.name,
+        email,
+        phone: chair.phone,
+        type: chair.type,
+        passwordHash: hashPassword(tempPassword),
+        trackId: chair.trackId,
+        eventId: event._id.toString(),
+      });
 
-  console.log("✅ Session chair saved in DB");
+      console.log("✅ Session chair saved in DB (NO EMAIL SENT)");
+    }
 
-  try {
-    console.log("📨 Attempting to send mail...");
-    await sendMail({
-      from: `"CARE System" <${process.env.MAIL_USER}>`,
-      to: email,
-      subject: "CARE – Session Chair Invitation",
-      html: `<p>Password: ${tempPassword}</p>`,
-    });
-    console.log("✅ MAIL SENT SUCCESSFULLY");
-  } catch (err) {
-    console.error("❌ MAIL SEND FAILED:", err);
-  }
-}
+    /* ===============================
+       STUDENT COORDINATORS (EMAIL ON)
+    =============================== */
+    for (const sc of eventData.studentCoordinators || []) {
+      const exists = await StudentCoordinator.findOne({
+        email: sc.email,
+        eventId: event._id.toString(),
+      });
 
+      if (exists) continue;
+      if (!sc.password) continue;
 
+      await StudentCoordinator.create({
+        name: sc.name,
+        email: sc.email.trim().toLowerCase(),
+        phone: sc.phone,
+        passwordHash: hashPassword(sc.password),
+        trackId: sc.trackId,
+        eventId: event._id.toString(),
+      });
 
-
-  for (const sc of eventData.studentCoordinators || []) {
-  const exists = await StudentCoordinator.findOne({
-    email: sc.email,
-    eventId: event._id.toString(),
-  });
-
-  if (exists) continue;
-  if (!sc.password) continue;
-
-  await StudentCoordinator.create({
-    name: sc.name,
-    email: sc.email.trim().toLowerCase(),
-    phone: sc.phone,
-    passwordHash: hashPassword(sc.password),
-    trackId: sc.trackId,
-    eventId: event._id.toString(),
-  });
-
-  // ✅ MOVE MAIL SENDING HERE
-  
-
-  await sendMail({
-    from: `"CARE System" <${process.env.MAIL_USER}>`,
-    to: sc.email,
-    subject: "CARE Student Coordinator Access",
-    html: `
-      <p>Hello ${sc.name},</p>
-      <p>You have been assigned as <b>Student Coordinator</b>.</p>
-      <p><b>Password:</b> ${sc.password}</p>
-      <p>Please login to CARE.</p>
-    `,
-  });
-}
-
-
+      await sendMail({
+        from: `"CARE System" <${process.env.MAIL_USER}>`,
+        to: sc.email,
+        subject: "CARE Student Coordinator Access",
+        html: `
+          <p>Hello ${sc.name},</p>
+          <p>You have been assigned as <b>Student Coordinator</b>.</p>
+          <p><b>Password:</b> ${sc.password}</p>
+          <p>Please login to CARE.</p>
+        `,
+      });
+    }
 
     res.status(201).json({
       success: true,
@@ -381,7 +366,10 @@ for (const chair of eventData.sessionChairs || []) {
     });
   } catch (error) {
     console.error("❌ Create event error:", error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 });
 
