@@ -3597,6 +3597,14 @@ function AssessmentModal({
 
   const [assessmentMode, setAssessmentMode] = React.useState("criteria");
   const [isDirty, setIsDirty] = React.useState(false);
+	/* ---------- TIMER (SESSION CHAIR ONLY) ---------- */
+const PRESENTATION_TIME = 5 * 60; // 5 minutes
+const TOTAL_TIME = 7 * 60;        // 7 minutes
+
+const [secondsLeft, setSecondsLeft] = React.useState(TOTAL_TIME);
+const [timerRunning, setTimerRunning] = React.useState(false);
+const timerRef = React.useRef(null);
+
 
 
 
@@ -3655,6 +3663,18 @@ React.useEffect(() => {
   setForm(nextForm);
   setIsDirty(false);
 }, [participants, currentIndex]);
+
+React.useEffect(() => {
+  // reset timer for every new participant
+  setSecondsLeft(TOTAL_TIME);
+  setTimerRunning(false);
+
+  if (timerRef.current) {
+    clearInterval(timerRef.current);
+    timerRef.current = null;
+  }
+}, [currentIndex]);
+
 
 
   if (!open || !participants?.length) return null;
@@ -3735,6 +3755,44 @@ const handleSaveMarks = async () => {
 };
 
 
+const startTimer = () => {
+  if (timerRunning) return;
+
+  setTimerRunning(true);
+
+  timerRef.current = setInterval(() => {
+    setSecondsLeft((prev) => {
+      if (prev <= 1) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+        setTimerRunning(false);
+        return 0;
+      }
+      return prev - 1;
+    });
+  }, 1000);
+};
+
+const stopTimer = () => {
+  setTimerRunning(false);
+  if (timerRef.current) {
+    clearInterval(timerRef.current);
+    timerRef.current = null;
+  }
+};
+
+const formatTime = (secs) => {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+};
+
+const elapsed = TOTAL_TIME - secondsLeft;
+
+const showPresentationOver =
+  elapsed >= PRESENTATION_TIME && elapsed < TOTAL_TIME;
+
+const showSessionOver = secondsLeft === 0;
 
 
 
@@ -3989,6 +4047,57 @@ const normalizeCriteriaValue = (raw, max = 10) => {
     ))}
   </div>
 )}
+
+{/* ================= TIMER ================= */}
+<div className="mb-6 border border-dashed border-green-300 rounded-xl p-4 bg-green-50">
+  <div className="flex justify-between items-center">
+    <div>
+      <div className="text-sm font-semibold text-gray-600">
+        Presentation Timer
+      </div>
+
+      <div className="text-3xl font-bold text-green-700 mt-1">
+        {formatTime(secondsLeft)}
+      </div>
+
+      <div className="text-xs text-gray-500">
+        5 min presentation • 2 min Q&amp;A
+      </div>
+    </div>
+
+    <div className="flex gap-2">
+      <button
+        onClick={startTimer}
+        disabled={timerRunning}
+        className="px-4 py-2 rounded bg-green-600 text-white font-semibold
+                   disabled:bg-green-300"
+      >
+        ▶ Start
+      </button>
+
+      <button
+        onClick={stopTimer}
+        className="px-4 py-2 rounded border border-gray-300 text-gray-700"
+      >
+        ⏸ Stop
+      </button>
+    </div>
+  </div>
+
+  {/* ALERTS */}
+  {showPresentationOver && (
+    <div className="mt-3 text-sm font-semibold text-yellow-700 bg-yellow-100 px-3 py-2 rounded">
+      ⚠️ Presentation time over. Q&amp;A started.
+    </div>
+  )}
+
+  {showSessionOver && (
+    <div className="mt-3 text-sm font-semibold text-red-700 bg-red-100 px-3 py-2 rounded">
+      ⛔ Time up! Please stop and move to next participant.
+    </div>
+  )}
+</div>
+
 
 
 
