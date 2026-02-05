@@ -1,3 +1,11 @@
+
+
+
+
+
+
+
+
 // src/App.jsx
 import React, { useEffect, useState } from "react";
 import {
@@ -2338,7 +2346,55 @@ function TrackDetails({
   const [topLimit, setTopLimit] = useState(0); // 0 = no limit
   const [meetingLink, setMeetingLink] = useState(track.meetingLink || "");
   const [isEditingMeetingLink, setIsEditingMeetingLink] = useState(false);
+const [editingAssessment, setEditingAssessment] = useState(false);
+const [adminAssessmentForm, setAdminAssessmentForm] = useState(null);
+const isAdmin = sessionStorage.getItem("care_role") === "admin";
 
+
+
+const handleAdminSaveMarks = async () => {
+  if (!selectedParticipant?._id) return;
+
+  const computedTotal =
+    adminAssessmentForm?.criteria?.length
+      ? adminAssessmentForm.criteria.reduce(
+          (a, b) => a + Number(b || 0),
+          0
+        )
+      : adminAssessmentForm.total;
+
+  try {
+    const res = await fetch(
+      `${API_BASE}/api/admin/participants/${selectedParticipant._id}/assessment`,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          assessment: {
+            ...adminAssessmentForm,
+            total: computedTotal,
+          },
+        }),
+      }
+    );
+
+    const data = await res.json();
+
+    if (!data.success) {
+      alert(data.message || "Failed to save marks");
+      return;
+    }
+
+    // update local UI state
+    setSelectedParticipant(data.participant);
+    setEditingAssessment(false);
+  } catch (err) {
+    console.error("Admin save marks error:", err);
+    alert("Server error while saving marks");
+  }
+};
 
 
 
@@ -2350,6 +2406,26 @@ function TrackDetails({
   const trackSessionChairs = sessionChairs.filter(
   (c) => String(c.trackId) === String(trackId)
 );
+
+useEffect(() => {
+  if (!selectedParticipant) return;
+
+  const a = selectedParticipant.assessment || {};
+
+  setAdminAssessmentForm({
+    mode: a.mode || "criteria",
+    criteria:
+  Array.isArray(a.criteria) &&
+  a.criteria.length === ASSESSMENT_CRITERIA.length
+    ? [...a.criteria]
+    : Array(ASSESSMENT_CRITERIA.length).fill(0),
+
+    total: a.total ?? 0,
+    notes: a.notes || "",
+  });
+
+  setEditingAssessment(false);
+}, [selectedParticipant]);
 
 
   useEffect(() => {
@@ -2373,7 +2449,6 @@ function TrackDetails({
       setParticipants([]);
     }
   };
-
 
   fetchParticipants();
 }, [eventId, trackId]);
@@ -3219,6 +3294,34 @@ const submissionUrl =
     <h4 className="text-lg font-semibold text-green-700 mb-2">
       Assessment Breakdown
     </h4>
+    {isAdmin && (
+  <div className="flex justify-end mb-2 gap-2">
+    {!editingAssessment ? (
+      <button
+        onClick={() => setEditingAssessment(true)}
+        className="px-3 py-1.5 bg-blue-600 text-white rounded text-sm"
+      >
+        Edit Marks
+      </button>
+    ) : (
+      <>
+        <button
+          onClick={() => setEditingAssessment(false)}
+          className="px-3 py-1.5 border rounded text-sm"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={handleAdminSaveMarks}
+          className="px-3 py-1.5 bg-green-600 text-white rounded text-sm"
+        >
+          Save Changes
+        </button>
+      </>
+    )}
+  </div>
+)}
+
 	{
       <table className="w-full border text-sm">
         <thead className="bg-green-100">
@@ -3230,37 +3333,74 @@ const submissionUrl =
         <tbody>
   {selectedParticipant.assessment?.criteria?.length ? (
     <>
-      {selectedParticipant.assessment.criteria.map((score, idx) => (
-        <tr key={idx}>
-          <td className="border px-3 py-2">
-            {ASSESSMENT_CRITERIA[idx] ?? `Criteria ${idx + 1}`}
-          </td>
-          <td className="border px-3 py-2 text-center font-semibold">
-            {score}
-          </td>
-        </tr>
-      ))}
+    {adminAssessmentForm?.criteria?.map((score, idx) => (
+  <tr key={idx}>
+    <td className="border px-3 py-2">
+      {ASSESSMENT_CRITERIA[idx] ?? `Criteria ${idx + 1}`}
+    </td>
+    <td className="border px-3 py-2 text-center">
+      {editingAssessment ? (
+        <input
+          type="number"
+          min={0}
+          max={10}
+          value={score ?? 0}
+          onChange={(e) =>
+            setAdminAssessmentForm((f) => {
+              const updatedCriteria = [...f.criteria];
+              updatedCriteria[idx] = Number(e.target.value) || 0;
+              return {
+                ...f,
+                criteria: updatedCriteria,
+              };
+            })
+          }
+          className="w-20 border rounded text-center"
+        />
+      ) : (
+        <span className="font-semibold">{score}</span>
+      )}
+    </td>
+  </tr>
+))}
 
       <tr className="bg-gray-100 font-bold">
-        <td className="border px-3 py-2">Total</td>
-        <td className="border px-3 py-2 text-center">
-          {selectedParticipant.assessment.total ?? 0}
-        </td>
-      </tr>
+  <td className="border px-3 py-2">Total</td>
+  <td className="border px-3 py-2 text-center">
+    {adminAssessmentForm?.criteria?.reduce(
+      (sum, val) => sum + Number(val || 0),
+      0
+    ) ?? 0}
+  </td>
+</tr>
+
+
+
     </>
   ) : (
-    <tr>
-      <td
-        colSpan={2}
-        className="border px-3 py-4 text-center text-sm text-gray-500 italic"
-      >
-        
-        <td className="border px-3 py-2">Total</td>
-        <td className="border px-3 py-2 text-center">
-         {selectedParticipant.assessment.total??"Not Available"}
-        </td>
-      </td>
-    </tr>
+    <tr className="bg-gray-100 font-bold">
+  <td className="border px-3 py-2">Total</td>
+  <td className="border px-3 py-2 text-center">
+    {editingAssessment ? (
+      <input
+        type="number"
+        min={0}
+        max={50}
+        value={adminAssessmentForm?.total ?? 0}
+        onChange={(e) =>
+          setAdminAssessmentForm((f) => ({
+            ...f,
+            total: Number(e.target.value) || 0,
+          }))
+        }
+        className="w-20 border rounded text-center"
+      />
+    ) : (
+      selectedParticipant.assessment?.total ?? "Not Available"
+    )}
+  </td>
+</tr>
+
   )}
 </tbody>
 
