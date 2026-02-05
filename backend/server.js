@@ -934,30 +934,49 @@ app.post("/api/admin/student-coordinator", async (req, res) => {
     const { name, email, phone, password, eventId, trackId } = req.body;
 
     if (!name || !email || !phone || !eventId || !trackId) {
-      return res.status(400).json({ success: false });
+      return res.status(400).json({
+        success: false,
+        message: "Missing required fields",
+      });
     }
 
-    // ensure only one coordinator per track per event
-    const exists = await StudentCoordinator.findOne({ eventId, trackId });
-    if (exists) {
-      return res
-        .status(409)
-        .json({ success: false, message: "Coordinator already exists" });
-    }
+    // 🔐 AUTO PASSWORD (firstname123)
+    const finalPassword =
+      password && password.trim()
+        ? password.trim()
+        : generateSimplePassword(name);
 
-    await StudentCoordinator.create({
-      name,
-      email: email.toLowerCase().trim(),
-      phone,
-      passwordHash: hashPassword(password),
-      eventId,
-      trackId,
+    // 🔁 HARD RESET: only ONE coordinator per track
+    await StudentCoordinator.deleteOne({
+      eventId: String(eventId),
+      trackId: String(trackId),
     });
 
-    res.json({ success: true });
+    const coordinator = await StudentCoordinator.create({
+      name: name.trim(),
+      email: email.toLowerCase().trim(),
+      phone,
+      passwordHash: hashPassword(finalPassword),
+      eventId: String(eventId),
+      trackId: String(trackId),
+    });
+
+    res.json({
+      success: true,
+      coordinator: {
+        _id: coordinator._id,
+        name: coordinator.name,
+        email: coordinator.email,
+        phone: coordinator.phone,
+        trackId: coordinator.trackId,
+      },
+    });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ success: false });
+    console.error("❌ CREATE STUDENT COORDINATOR ERROR:", err.message);
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
   }
 });
 
