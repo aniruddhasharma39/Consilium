@@ -3787,6 +3787,40 @@ const formatTime = (secs) => {
   return `${m}:${s.toString().padStart(2, "0")}`;
 };
 
+const getTimerColor = () => {
+  const progress = (TOTAL_TIME - secondsLeft) / TOTAL_TIME;
+
+  // clamp between 0–1
+  const p = Math.min(1, Math.max(0, progress));
+
+  /**
+   * Color path:
+   * 0%   → Green   (34, 197, 94)
+   * 50%  → Yellow  (234, 179, 8)
+   * 100% → Red     (239, 68, 68)
+   */
+
+  let r, g, b;
+
+  if (p < 0.5) {
+    // Green → Yellow
+    const t = p / 0.5;
+    r = Math.round(34 + (234 - 34) * t);
+    g = Math.round(197 + (179 - 197) * t);
+    b = Math.round(94 + (8 - 94) * t);
+  } else {
+    // Yellow → Red
+    const t = (p - 0.5) / 0.5;
+    r = Math.round(234 + (239 - 234) * t);
+    g = Math.round(179 + (68 - 179) * t);
+    b = Math.round(8 + (68 - 8) * t);
+  }
+
+  return `rgb(${r}, ${g}, ${b})`;
+};
+
+
+
 const elapsed = TOTAL_TIME - secondsLeft;
 
 const showPresentationOver =
@@ -4056,9 +4090,11 @@ const normalizeCriteriaValue = (raw, max = 10) => {
         Presentation Timer
       </div>
 
-      <div className="text-3xl font-bold text-green-700 mt-1">
-        {formatTime(secondsLeft)}
-      </div>
+      <div
+  className="text-3xl font-bold mt-1 transition-colors duration-500"
+  style={{ color: getTimerColor() }}
+>
+
 
       <div className="text-xs text-gray-500">
         5 min presentation • 2 min Q&amp;A
