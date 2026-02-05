@@ -3597,7 +3597,7 @@ function AssessmentModal({
 
   const [assessmentMode, setAssessmentMode] = React.useState("criteria");
   const [isDirty, setIsDirty] = React.useState(false);
-  const criteriaRefs = React.useRef([]);
+
 
 
   const [form, setForm] = React.useState({
@@ -3632,10 +3632,11 @@ React.useEffect(() => {
     mode = p.assessment.mode === "direct" ? "direct" : "criteria";
 
     const criteria =
-      Array.isArray(p.assessment.criteria) &&
-      p.assessment.criteria.length === 5
-        ? p.assessment.criteria
-        : [0, 0, 0, 0, 0];
+  Array.isArray(p.assessment.criteria) &&
+  p.assessment.criteria.length === ASSESSMENT_CRITERIA.length
+    ? p.assessment.criteria
+    : Array(ASSESSMENT_CRITERIA.length).fill(0);
+
 
     const total =
       mode === "direct"
@@ -3702,11 +3703,12 @@ if (track?.assessmentLocked) {
   setIsDirty(true); // ✅ local only
 
   setForm((f) => ({
-    ...f,
-    total: Math.max(0, Math.min(50, Number(value) || 0)),
-    criteria: [0, 0, 0, 0, 0],
-  }));
-};
+  ...f,
+  total: Math.max(0, Math.min(50, Number(value) || 0)),
+  // NOTE: criteria intentionally cleared in direct mode
+  criteria: Array(ASSESSMENT_CRITERIA.length).fill(0),
+}));
+
 
 
 const handleSaveMarks = async () => {
@@ -3821,12 +3823,6 @@ const normalizeCriteriaValue = (raw, max = 10) => {
 
   const disabledInput =
     "border border-gray-200 rounded text-center py-2 bg-gray-100 text-gray-400 cursor-not-allowed";
-
-    console.log("AssessmentModal props:", {
-  onPrev,
-  onNext,
-});
-
 
   return (
    <div className="fixed inset-0 z-50 flex items-center justify-center bg-green-100/60 backdrop-blur-sm px-4">
@@ -4168,7 +4164,12 @@ function AssessmentSummary({ participants, onClose }) {
             {sorted.map((p, idx) => {
               const assessment = p.assessment || {};
               const mode = assessment.mode || "criteria";
-              const criteria = assessment.criteria || [0, 0, 0, 0, 0];
+             const criteria =
+  Array.isArray(assessment.criteria) &&
+  assessment.criteria.length === ASSESSMENT_CRITERIA.length
+    ? assessment.criteria
+    : Array(ASSESSMENT_CRITERIA.length).fill(0);
+
 
               return (
                 <tr key={p._id || p.paperId}>
