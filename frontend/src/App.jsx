@@ -1,3 +1,4 @@
+
 // src/App.jsx
 import React, { useEffect, useState } from "react";
 import {
@@ -309,6 +310,7 @@ useEffect(() => {
     tracks: [], // {id,title,description}
     sessionChairs: [], // {id,name,email,phone,type,password,trackId}
     participants: {}, // keyed by trackId -> array of participants
+    studentCoordinators: [], // {id,name,email,phone,trackId,password}
   });
 
   
@@ -456,6 +458,35 @@ const editTrack = (track) => {
   const step2Valid = event.tracks.length > 0;
 
   /* -------------------------- Step 3 (Session Chairs) ---------------------- */
+// 🔥 STEP 4 – Load Student Coordinators in EDIT mode
+useEffect(() => {
+  if (!isEdit || !event._id || activeStep !== 4) return;
+
+  fetch(`${API_BASE}/api/admin/events/${event._id}`)
+    .then(res => res.json())
+    .then(data => {
+      if (!data?.event?.studentCoordinators) return;
+
+      setEvent(ev => ({
+        ...ev,
+        studentCoordinators: data.event.studentCoordinators.map(sc => {
+          const uiTrack = ev.tracks.find(
+            tr => String(tr._id) === String(sc.trackId)
+          );
+
+          return {
+            _id: sc._id,
+            id: sc._id,
+            name: sc.name,
+            email: sc.email,
+            phone: sc.phone,
+            password: "",
+            trackId: uiTrack ? uiTrack.id : null, // ✅ now valid
+          };
+        }),
+      }));
+    });
+}, [isEdit, event._id, activeStep]);
 
 
 useEffect(() => {
@@ -697,7 +728,10 @@ const addStudentCoordinator = async () => {
 };
 
 
-
+const editStudent = (id) => {
+  const s = event.studentCoordinators.find((x) => x.id === id);
+  if (s) setStudentForm({ ...s });
+};
 
 const updateStudent = async () => {
   const { id, name, email, phone, password, trackId } = studentForm;
@@ -742,7 +776,14 @@ const updateStudent = async () => {
 
 
 
-
+const deleteStudent = (id) => {
+  markDirty()
+  if (!confirm("Delete student coordinator?")) return;
+  setEvent((ev) => ({
+    ...ev,
+    studentCoordinators: ev.studentCoordinators.filter((s) => s.id !== id),
+  }));
+};
 
 
   const getTrackTitle = (trackId) => {
@@ -883,8 +924,11 @@ const updateStudent = async () => {
 const step4Valid =
   Array.isArray(event.tracks) &&
   event.tracks.length > 0 &&
-  event.tracks.every((tr) => Boolean(scByTrack[tr.id]));
-
+  event.tracks.every((tr) =>
+    event.studentCoordinators.some(
+      (s) => String(s.trackId) === String(tr.id)
+    )
+  );
 
 
 
