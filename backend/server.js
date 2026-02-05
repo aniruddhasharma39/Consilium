@@ -348,14 +348,14 @@ app.post("/api/admin/events", async (req, res) => {
       });
 
       await sendMail({
-        from: `"CARE System" <${process.env.MAIL_USER}>`,
+        from: `"RAMSITA 2026" <${process.env.MAIL_USER}>`,
         to: sc.email,
-        subject: "CARE Student Coordinator Access",
+        subject: "RAMSITA Student Coordinator Access",
         html: `
           <p>Hello ${sc.name},</p>
           <p>You have been assigned as <b>Student Coordinator</b>.</p>
           <p><b>Password:</b> ${sc.password}</p>
-          <p>Please login to CARE.</p>
+          <p>Please login to RAMSITA.</p>
         `,
       });
     }
@@ -464,12 +464,12 @@ console.log("MAIL_USER =", process.env.MAIL_USER);
   try {
 
   await sendMail({
-    from: `"CARE Support" <${process.env.MAIL_USER}>`,
+    from: `"RAMSITA 2026" <${process.env.MAIL_USER}>`,
     to: email,
-    subject: "CARE Login OTP",
+    subject: "RAMSITA 2026 review platform Login OTP",
     html: `
       <p>Hello,</p>
-      <p>Your <b>CARE login OTP</b> is:</p>
+      <p>Your <b>RAMSITA login OTP</b> is:</p>
       <h2 style="letter-spacing:4px">${otp}</h2>
       <p>This OTP is valid for <b>5 minutes</b>.</p>
     `,
@@ -1876,17 +1876,14 @@ app.post(
       // 📧 send mail
       await sendMail({
         to: chair.email,
-        subject: "CARE – Session Chair Invitation",
+        subject: "RAMSITA 2026 – Session Chair Invitation",
         html: `
         <div style="background:#f0fdf4;padding:24px;font-family:Arial,Helvetica,sans-serif;">
           <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:auto;background:#ffffff;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.08);overflow:hidden;">
             
             <tr>
               <td style="background:#16a34a;padding:20px;text-align:center;">
-                <h1 style="margin:0;color:#ffffff;">CARE</h1>
-                <p style="margin:4px 0 0;color:#dcfce7;font-size:14px;">
-                  Conference Assessment & Review Engine
-                </p>
+                <h1 style="margin:0;color:#ffffff;">RAMSITA 2026</h1>
               </td>
             </tr>
 
@@ -1925,9 +1922,9 @@ app.post(
                 <p>Please log in and change your password after first login.</p>
 
                 <div style="text-align:center;margin:24px 0;">
-                  <a href="http://localhost:5173/login"
+                  <a href="https://care-zeta.vercel.app"
                      style="background:#16a34a;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;">
-                    Login to CARE
+                    Login to RAMSITA 2026
                   </a>
                 </div>
               </td>
@@ -1935,7 +1932,7 @@ app.post(
 
             <tr>
               <td style="background:#f9fafb;padding:16px;text-align:center;font-size:12px;color:#6b7280;">
-                © ${new Date().getFullYear()} CARE
+                © ${new Date().getFullYear()} RAMSITA
               </td>
             </tr>
 
