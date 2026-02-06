@@ -3766,6 +3766,8 @@ const [secondsLeft, setSecondsLeft] = React.useState(TOTAL_TIME);
 const [timerRunning, setTimerRunning] = React.useState(false);
 const timerRef = React.useRef(null);
 const [timersByIndex, setTimersByIndex] = React.useState({});
+const [activeTimerIndex, setActiveTimerIndex] = React.useState(null);
+
 
 
 
@@ -3835,21 +3837,14 @@ React.useEffect(() => {
   setForm(nextForm);
   setIsDirty(false);
 }, [participants, currentIndex]);
-React.useEffect(() => {
-  if (!open) return;
 
-  // load timer for this index or initialize
-  const stored = timersByIndex[currentIndex];
-  setSecondsLeft(stored !== undefined ? stored : TOTAL_TIME);
+	React.useEffect(() => {
+  // If this participant owns the timer, show live timer
+  if (activeTimerIndex === currentIndex) return;
 
-  setTimerRunning(false);
-
-  if (timerRef.current) {
-    clearInterval(timerRef.current);
-    timerRef.current = null;
-  }
-}, [currentIndex, open]);
-
+  // Otherwise show their stored or fresh time
+  setSecondsLeft(TOTAL_TIME);
+}, [currentIndex]);
 
 
 
@@ -3960,38 +3955,31 @@ const handleAdminSaveMarks = async () => {
   setEditingAssessment(false);
 };
 
-
 const startTimer = () => {
-  setIsDirty(false);
+  // ⛔ another participant already has the timer
+  if (timerRunning && activeTimerIndex !== currentIndex) {
+    alert(
+      "A timer is already running for another participant. Please stop it first."
+    );
+    return;
+  }
 
-  if (timerRunning) return;
+  // ⛔ same participant, already running
+  if (timerRunning && activeTimerIndex === currentIndex) return;
 
   setTimerRunning(true);
+  setActiveTimerIndex(currentIndex);
 
   timerRef.current = setInterval(() => {
-    setSecondsLeft((prev) => {
+    setSecondsLeft(prev => {
       if (prev <= 1) {
         clearInterval(timerRef.current);
         timerRef.current = null;
         setTimerRunning(false);
-
-        setTimersByIndex(t => ({
-          ...t,
-          [currentIndex]: 0,
-        }));
-
+        setActiveTimerIndex(null);
         return 0;
       }
-
-      const next = prev - 1;
-
-      // 🔐 persist per index
-      setTimersByIndex(t => ({
-        ...t,
-        [currentIndex]: next,
-      }));
-
-      return next;
+      return prev - 1;
     });
   }, 1000);
 };
@@ -3999,11 +3987,7 @@ const startTimer = () => {
 
 const stopTimer = () => {
   setTimerRunning(false);
-
-  setTimersByIndex(t => ({
-    ...t,
-    [currentIndex]: secondsLeft,
-  }));
+  setActiveTimerIndex(null);
 
   if (timerRef.current) {
     clearInterval(timerRef.current);
@@ -4280,13 +4264,14 @@ const normalizeCriteriaValue = (raw, max = 10) => {
 
     <div className="flex gap-2">
       <button
-        onClick={startTimer}
-        disabled={timerRunning}
-        className="px-4 py-2 rounded bg-green-600 text-white font-semibold
-                   disabled:bg-green-300"
-      >
-        ▶ Start
-      </button>
+  onClick={startTimer}
+  disabled={timerRunning && activeTimerIndex !== currentIndex}
+  className="px-4 py-2 rounded bg-green-600 text-white font-semibold
+             disabled:bg-green-300"
+>
+  ▶ Start
+</button>
+
 
       <button
         onClick={stopTimer}
