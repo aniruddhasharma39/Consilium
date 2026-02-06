@@ -2337,8 +2337,13 @@ function TrackDetails({
   const [meetingLink, setMeetingLink] = useState(track.meetingLink || "");
   const [isEditingMeetingLink, setIsEditingMeetingLink] = useState(false);
 const [editingAssessment, setEditingAssessment] = useState(false);
-const [adminAssessmentForm, setAdminAssessmentForm] = useState(null);
 const isAdmin = sessionStorage.getItem("care_role") === "admin";
+const [adminAssessmentForm, setAdminAssessmentForm] = useState({
+  criteria: [],
+  total: 0,
+  notes: "",
+});
+
 
 
 const handleAdminSaveMarks = async () => {
@@ -2361,11 +2366,15 @@ const handleAdminSaveMarks = async () => {
         },
       };
 
-  await fetch(`/api/admin/participants/${selectedParticipant._id}`, {
+  await fetch(
+  `${API_BASE}/api/admin/participants/${selectedParticipant._id}`,
+  {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
-  });
+  }
+);
+
 
   setEditingAssessment(false);
 };
@@ -2386,15 +2395,13 @@ useEffect(() => {
   if (!selectedParticipant) return;
 
   const a = selectedParticipant.assessment || {};
+  const isCriteriaMode =
+    Array.isArray(a.criteria) && a.criteria.length > 0;
 
   setAdminAssessmentForm({
-    mode: a.mode || "criteria",
-    criteria:
-  Array.isArray(a.criteria) &&
-  a.criteria.length === ASSESSMENT_CRITERIA.length
-    ? [...a.criteria]
-    : Array(ASSESSMENT_CRITERIA.length).fill(0),
-
+    criteria: isCriteriaMode
+      ? [...a.criteria]
+      : [],
     total: a.total ?? 0,
     notes: a.notes || "",
   });
