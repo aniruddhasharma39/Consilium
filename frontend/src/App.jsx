@@ -2338,6 +2338,9 @@ function TrackDetails({
   const [isEditingMeetingLink, setIsEditingMeetingLink] = useState(false);
 const [editingAssessment, setEditingAssessment] = useState(false);
 const isAdmin = sessionStorage.getItem("care_role") === "admin";
+const [assessmentMode, setAssessmentMode] = useState("criteria"); 
+// "criteria" | "total"
+
 const [adminAssessmentForm, setAdminAssessmentForm] = useState({
   criteria: [],
   total: 0,
@@ -2398,10 +2401,10 @@ useEffect(() => {
   const isCriteriaMode =
     Array.isArray(a.criteria) && a.criteria.length > 0;
 
+  setAssessmentMode(isCriteriaMode ? "criteria" : "total");
+
   setAdminAssessmentForm({
-    criteria: isCriteriaMode
-      ? [...a.criteria]
-      : [],
+    criteria: isCriteriaMode ? [...a.criteria] : [],
     total: a.total ?? 0,
     notes: a.notes || "",
   });
@@ -3277,6 +3280,36 @@ const submissionUrl =
     Assessment Breakdown
   </h4>
 
+  {/* ===== MODE TABS ===== */}
+  {isAdmin && (
+    <div className="flex gap-2 mb-3">
+      <button
+        disabled={editingAssessment}
+        onClick={() => setAssessmentMode("criteria")}
+        className={`px-3 py-1.5 rounded-md text-sm font-semibold ${
+          assessmentMode === "criteria"
+            ? "bg-green-600 text-white"
+            : "bg-gray-100 text-gray-700"
+        } ${editingAssessment ? "opacity-50 cursor-not-allowed" : ""}`}
+      >
+        Criteria-wise
+      </button>
+
+      <button
+        disabled={editingAssessment}
+        onClick={() => setAssessmentMode("total")}
+        className={`px-3 py-1.5 rounded-md text-sm font-semibold ${
+          assessmentMode === "total"
+            ? "bg-green-600 text-white"
+            : "bg-gray-100 text-gray-700"
+        } ${editingAssessment ? "opacity-50 cursor-not-allowed" : ""}`}
+      >
+        Direct Total
+      </button>
+    </div>
+  )}
+
+  {/* ===== EDIT BUTTONS ===== */}
   {isAdmin && (
     <div className="flex justify-end mb-2 gap-2">
       {!editingAssessment ? (
@@ -3315,22 +3348,22 @@ const submissionUrl =
 
     <tbody>
       {/* ================= CRITERIA MODE ================= */}
-      {selectedParticipant.assessment?.criteria?.length > 0 ? (
+      {assessmentMode === "criteria" ? (
         <>
-          {adminAssessmentForm.criteria.map((score, idx) => (
+          {ASSESSMENT_CRITERIA.map((label, idx) => (
             <tr key={idx}>
-              <td className="border px-3 py-2">
-                {ASSESSMENT_CRITERIA[idx] ?? `Criteria ${idx + 1}`}
-              </td>
+              <td className="border px-3 py-2">{label}</td>
               <td className="border px-3 py-2 text-center">
                 {editingAssessment ? (
                   <input
                     type="number"
                     min={0}
                     max={10}
-                    value={score ?? 0}
+                    value={adminAssessmentForm.criteria[idx] ?? 0}
                     onChange={(e) => {
-                      const value = Number(e.target.value) || 0;
+                      let value = Number(e.target.value) || 0;
+                      value = Math.max(0, Math.min(10, value)); // 🔒 max 10
+
                       setAdminAssessmentForm((f) => {
                         const updated = [...f.criteria];
                         updated[idx] = value;
@@ -3340,7 +3373,9 @@ const submissionUrl =
                     className="w-20 border rounded text-center"
                   />
                 ) : (
-                  <span className="font-semibold">{score}</span>
+                  <span className="font-semibold">
+                    {adminAssessmentForm.criteria[idx] ?? 0}
+                  </span>
                 )}
               </td>
             </tr>
@@ -3350,7 +3385,7 @@ const submissionUrl =
             <td className="border px-3 py-2">Total</td>
             <td className="border px-3 py-2 text-center">
               {adminAssessmentForm.criteria.reduce(
-                (sum, val) => sum + Number(val || 0),
+                (s, v) => s + Number(v || 0),
                 0
               )}
             </td>
@@ -3366,17 +3401,19 @@ const submissionUrl =
                 type="number"
                 min={0}
                 max={50}
-                value={adminAssessmentForm.total ?? 0}
-                onChange={(e) =>
+                value={adminAssessmentForm.total}
+                onChange={(e) => {
+                  let value = Number(e.target.value) || 0;
+                  value = Math.max(0, Math.min(50, value)); // 🔒 max 50
                   setAdminAssessmentForm((f) => ({
                     ...f,
-                    total: Number(e.target.value) || 0,
-                  }))
-                }
+                    total: value,
+                  }));
+                }}
                 className="w-20 border rounded text-center"
               />
             ) : (
-              selectedParticipant.assessment?.total ?? "Not Available"
+              adminAssessmentForm.total
             )}
           </td>
         </tr>
@@ -3865,27 +3902,35 @@ if (track?.assessmentLocked) {
   };
 
 
-const handleSaveMarks = async () => {
-  if (track.assessmentLocked) {
-    alert("Assessment is locked by admin.");
-    return;
-  }
+const handleAdminSaveMarks = async () => {
+  const payload =
+    assessmentMode === "criteria"
+      ? {
+          assessment: {
+            criteria: adminAssessmentForm.criteria,
+            total: adminAssessmentForm.criteria.reduce(
+              (s, v) => s + Number(v || 0),
+              0
+            ),
+          },
+        }
+      : {
+          assessment: {
+            total: adminAssessmentForm.total,
+            criteria: [],
+          },
+        };
 
-  const assessmentPayload = {
-    criteria: assessmentMode === "criteria" ? form.criteria : [],
-    total: Number(form.total),
-    notes: form.notes || "",
-    mode: assessmentMode,
-  };
+  await fetch(
+    `${API_BASE}/api/admin/participants/${selectedParticipant._id}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
 
-  await onSaveAndNext(currentIndex, {
-    present: form.present,
-    assessment: assessmentPayload,
-  });
-
-  setSavedMsg(true);
-  setIsDirty(false); // ✅ marks are now safely saved
-  setTimeout(() => setSavedMsg(false), 2000);
+  setEditingAssessment(false);
 };
 
 
