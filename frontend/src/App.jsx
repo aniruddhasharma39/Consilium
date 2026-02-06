@@ -3844,7 +3844,7 @@ React.useEffect(() => {
     clearInterval(timerRef.current);
     timerRef.current = null;
   }
-}, [open]);
+}, [currentIndex]);
 
 
 
