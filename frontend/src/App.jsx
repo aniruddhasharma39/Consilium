@@ -3885,6 +3885,28 @@ if (track?.assessmentLocked) {
   );
 }
 
+	const handleSaveMarks = async () => {
+  if (track.assessmentLocked) {
+    alert("Assessment is locked by admin.");
+    return;
+  }
+
+  const assessmentPayload = {
+    criteria: assessmentMode === "criteria" ? form.criteria : [],
+    total: Number(form.total),
+    notes: form.notes || "",
+    mode: assessmentMode,
+  };
+
+  await onSaveAndNext(currentIndex, {
+    present: form.present,
+    assessment: assessmentPayload,
+  });
+
+  setSavedMsg(true);
+  setIsDirty(false); // ✅ marks are now safely saved
+  setTimeout(() => setSavedMsg(false), 2000);
+};
 
 
   /* ---------- DIRECT TOTAL ---------- */
