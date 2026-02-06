@@ -3765,6 +3765,7 @@ const TOTAL_TIME = 7 * 60;        // 7 minutes
 const [secondsLeft, setSecondsLeft] = React.useState(TOTAL_TIME);
 const [timerRunning, setTimerRunning] = React.useState(false);
 const timerRef = React.useRef(null);
+const [timersByIndex, setTimersByIndex] = React.useState({});
 
 
 
@@ -3834,17 +3835,21 @@ React.useEffect(() => {
   setForm(nextForm);
   setIsDirty(false);
 }, [participants, currentIndex]);
-
 React.useEffect(() => {
-  // reset timer for every new participant
-  setSecondsLeft(TOTAL_TIME);
+  if (!open) return;
+
+  // load timer for this index or initialize
+  const stored = timersByIndex[currentIndex];
+  setSecondsLeft(stored !== undefined ? stored : TOTAL_TIME);
+
   setTimerRunning(false);
 
   if (timerRef.current) {
     clearInterval(timerRef.current);
     timerRef.current = null;
   }
-}, [currentIndex]);
+}, [currentIndex, open]);
+
 
 
 
@@ -3957,8 +3962,7 @@ const handleAdminSaveMarks = async () => {
 
 
 const startTimer = () => {
-    setIsDirty(false);
-
+  setIsDirty(false);
 
   if (timerRunning) return;
 
@@ -3970,20 +3974,43 @@ const startTimer = () => {
         clearInterval(timerRef.current);
         timerRef.current = null;
         setTimerRunning(false);
+
+        setTimersByIndex(t => ({
+          ...t,
+          [currentIndex]: 0,
+        }));
+
         return 0;
       }
-      return prev - 1;
+
+      const next = prev - 1;
+
+      // 🔐 persist per index
+      setTimersByIndex(t => ({
+        ...t,
+        [currentIndex]: next,
+      }));
+
+      return next;
     });
   }, 1000);
 };
 
+
 const stopTimer = () => {
   setTimerRunning(false);
+
+  setTimersByIndex(t => ({
+    ...t,
+    [currentIndex]: secondsLeft,
+  }));
+
   if (timerRef.current) {
     clearInterval(timerRef.current);
     timerRef.current = null;
   }
 };
+
 
 const formatTime = (secs) => {
   const m = Math.floor(secs / 60);
@@ -4082,16 +4109,30 @@ const guardedPrev = () => {
     alert("You have unsaved marks. Please click 'Save Marks' first.");
     return;
   }
+
+  setTimersByIndex(t => ({
+    ...t,
+    [currentIndex]: secondsLeft,
+  }));
+
   onPrev();
 };
+
 
 const guardedNext = () => {
   if (isDirty) {
     alert("You have unsaved marks. Please click 'Save Marks' first.");
     return;
   }
+
+  setTimersByIndex(t => ({
+    ...t,
+    [currentIndex]: secondsLeft,
+  }));
+
   onNext();
 };
+
 
 
 const normalizeCriteriaValue = (raw, max = 10) => {
