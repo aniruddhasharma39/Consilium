@@ -372,6 +372,32 @@ app.post("/api/admin/events", async (req, res) => {
   }
 });
 
+app.put("/api/admin/participants/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { assessment } = req.body;
+
+    const updated = await Participant.findByIdAndUpdate(
+      id,
+      {
+        $set: {
+          assessment: {
+            criteria: assessment.criteria || [],
+            total: assessment.total ?? 0,
+          },
+        },
+      },
+      { new: true }
+    );
+
+    res.json({ success: true, participant: updated });
+  } catch (err) {
+    console.error("ADMIN MARK UPDATE FAILED:", err);
+    res.status(500).json({ success: false, message: "Update failed" });
+  }
+});
+
+
 /* 2️⃣ Login (Admin + Session Chair) */
 app.post("/api/login", async (req, res) => {
   try {
