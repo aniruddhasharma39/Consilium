@@ -2341,50 +2341,35 @@ const [adminAssessmentForm, setAdminAssessmentForm] = useState(null);
 const isAdmin = sessionStorage.getItem("care_role") === "admin";
 
 
-
 const handleAdminSaveMarks = async () => {
-  if (!selectedParticipant?._id) return;
+  const isCriteriaMode =
+    selectedParticipant.assessment?.criteria?.length > 0;
 
-  const computedTotal =
-    adminAssessmentForm?.criteria?.length
-      ? adminAssessmentForm.criteria.reduce(
-          (a, b) => a + Number(b || 0),
-          0
-        )
-      : adminAssessmentForm.total;
-
-  try {
-    const res = await fetch(
-      `${API_BASE}/api/admin/participants/${selectedParticipant._id}/assessment`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
+  const payload = isCriteriaMode
+    ? {
+        assessment: {
+          criteria: adminAssessmentForm.criteria,
+          total: adminAssessmentForm.criteria.reduce(
+            (s, v) => s + Number(v || 0),
+            0
+          ),
         },
-        body: JSON.stringify({
-          assessment: {
-            ...adminAssessmentForm,
-            total: computedTotal,
-          },
-        }),
       }
-    );
+    : {
+        assessment: {
+          total: adminAssessmentForm.total,
+        },
+      };
 
-    const data = await res.json();
+  await fetch(`/api/admin/participants/${selectedParticipant._id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
 
-    if (!data.success) {
-      alert(data.message || "Failed to save marks");
-      return;
-    }
-
-    // update local UI state
-    setSelectedParticipant(data.participant);
-    setEditingAssessment(false);
-  } catch (err) {
-    console.error("Admin save marks error:", err);
-    alert("Server error while saving marks");
-  }
+  setEditingAssessment(false);
 };
+
 
 
 
@@ -3280,123 +3265,119 @@ const submissionUrl =
   </div>
 
      {/* Assessment */}
-  <div>
-    <h4 className="text-lg font-semibold text-green-700 mb-2">
-      Assessment Breakdown
-    </h4>
-    {isAdmin && (
-  <div className="flex justify-end mb-2 gap-2">
-    {!editingAssessment ? (
-      <button
-        onClick={() => setEditingAssessment(true)}
-        className="px-3 py-1.5 bg-blue-600 text-white rounded text-sm"
-      >
-        Edit Marks
-      </button>
-    ) : (
-      <>
-        <button
-          onClick={() => setEditingAssessment(false)}
-          className="px-3 py-1.5 border rounded text-sm"
-        >
-          Cancel
-        </button>
-        <button
-          onClick={handleAdminSaveMarks}
-          className="px-3 py-1.5 bg-green-600 text-white rounded text-sm"
-        >
-          Save Changes
-        </button>
-      </>
-    )}
-  </div>
-)}
+<div>
+  <h4 className="text-lg font-semibold text-green-700 mb-2">
+    Assessment Breakdown
+  </h4>
 
-	{
-      <table className="w-full border text-sm">
-        <thead className="bg-green-100">
-          <tr>
-            <th className="border px-3 py-2 text-left">Criteria</th>
-            <th className="border px-3 py-2 text-center">Marks</th>
-          </tr>
-        </thead>
-        <tbody>
-  {selectedParticipant.assessment?.criteria?.length ? (
-    <>
-    {adminAssessmentForm?.criteria?.map((score, idx) => (
-  <tr key={idx}>
-    <td className="border px-3 py-2">
-      {ASSESSMENT_CRITERIA[idx] ?? `Criteria ${idx + 1}`}
-    </td>
-    <td className="border px-3 py-2 text-center">
-      {editingAssessment ? (
-        <input
-          type="number"
-          min={0}
-          max={10}
-          value={score ?? 0}
-          onChange={(e) =>
-            setAdminAssessmentForm((f) => {
-              const updatedCriteria = [...f.criteria];
-              updatedCriteria[idx] = Number(e.target.value) || 0;
-              return {
-                ...f,
-                criteria: updatedCriteria,
-              };
-            })
-          }
-          className="w-20 border rounded text-center"
-        />
+  {isAdmin && (
+    <div className="flex justify-end mb-2 gap-2">
+      {!editingAssessment ? (
+        <button
+          onClick={() => setEditingAssessment(true)}
+          className="px-3 py-1.5 bg-blue-600 text-white rounded text-sm"
+        >
+          Edit Marks
+        </button>
       ) : (
-        <span className="font-semibold">{score}</span>
+        <>
+          <button
+            onClick={() => setEditingAssessment(false)}
+            className="px-3 py-1.5 border rounded text-sm"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleAdminSaveMarks}
+            className="px-3 py-1.5 bg-green-600 text-white rounded text-sm"
+          >
+            Save Changes
+          </button>
+        </>
       )}
-    </td>
-  </tr>
-))}
-
-      <tr className="bg-gray-100 font-bold">
-  <td className="border px-3 py-2">Total</td>
-  <td className="border px-3 py-2 text-center">
-    {adminAssessmentForm?.criteria?.reduce(
-      (sum, val) => sum + Number(val || 0),
-      0
-    ) ?? 0}
-  </td>
-</tr>
-
-
-
-    </>
-  ) : (
-    <tr className="bg-gray-100 font-bold">
-  <td className="border px-3 py-2">Total</td>
-  <td className="border px-3 py-2 text-center">
-    {editingAssessment ? (
-      <input
-        type="number"
-        min={0}
-        max={50}
-        value={adminAssessmentForm?.total ?? 0}
-        onChange={(e) =>
-          setAdminAssessmentForm((f) => ({
-            ...f,
-            total: Number(e.target.value) || 0,
-          }))
-        }
-        className="w-20 border rounded text-center"
-      />
-    ) : (
-      selectedParticipant.assessment?.total ?? "Not Available"
-    )}
-  </td>
-</tr>
-
-  )}
-</tbody>
-
-      </table>
-    }
     </div>
+  )}
+
+  <table className="w-full border text-sm">
+    <thead className="bg-green-100">
+      <tr>
+        <th className="border px-3 py-2 text-left">Criteria</th>
+        <th className="border px-3 py-2 text-center">Marks</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      {/* ================= CRITERIA MODE ================= */}
+      {selectedParticipant.assessment?.criteria?.length > 0 ? (
+        <>
+          {adminAssessmentForm.criteria.map((score, idx) => (
+            <tr key={idx}>
+              <td className="border px-3 py-2">
+                {ASSESSMENT_CRITERIA[idx] ?? `Criteria ${idx + 1}`}
+              </td>
+              <td className="border px-3 py-2 text-center">
+                {editingAssessment ? (
+                  <input
+                    type="number"
+                    min={0}
+                    max={10}
+                    value={score ?? 0}
+                    onChange={(e) => {
+                      const value = Number(e.target.value) || 0;
+                      setAdminAssessmentForm((f) => {
+                        const updated = [...f.criteria];
+                        updated[idx] = value;
+                        return { ...f, criteria: updated };
+                      });
+                    }}
+                    className="w-20 border rounded text-center"
+                  />
+                ) : (
+                  <span className="font-semibold">{score}</span>
+                )}
+              </td>
+            </tr>
+          ))}
+
+          <tr className="bg-gray-100 font-bold">
+            <td className="border px-3 py-2">Total</td>
+            <td className="border px-3 py-2 text-center">
+              {adminAssessmentForm.criteria.reduce(
+                (sum, val) => sum + Number(val || 0),
+                0
+              )}
+            </td>
+          </tr>
+        </>
+      ) : (
+        /* ================= TOTAL MODE ================= */
+        <tr className="bg-gray-100 font-bold">
+          <td className="border px-3 py-2">Total</td>
+          <td className="border px-3 py-2 text-center">
+            {editingAssessment ? (
+              <input
+                type="number"
+                min={0}
+                max={50}
+                value={adminAssessmentForm.total ?? 0}
+                onChange={(e) =>
+                  setAdminAssessmentForm((f) => ({
+                    ...f,
+                    total: Number(e.target.value) || 0,
+                  }))
+                }
+                className="w-20 border rounded text-center"
+              />
+            ) : (
+              selectedParticipant.assessment?.total ?? "Not Available"
+            )}
+          </td>
+        </tr>
+      )}
+    </tbody>
+  </table>
+</div>
+
 </div>
 <div className="px-6 py-3 border-t flex justify-end">
   <button
