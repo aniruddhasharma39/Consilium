@@ -2703,66 +2703,76 @@ doc.text(
   /* =========================
      PARTICIPANT TABLE
   ========================= */
-  const tableRows = filteredParticipants.map((p, index) => {
-let marks = "Pending";
-let isAbsent = false;
+  /* =========================
+   PARTICIPANT TABLE
+========================= */
+const tableRows = filteredParticipants.map((p, index) => {
+  let marks = "Pending";
+  let isAbsent = false;
 
-if (typeof p.assessment?.total === "number") {
-  if (p.assessment.total === 0) {
-    marks = "Absent";
-    isAbsent = true;
-  } else {
-    marks = p.assessment.total;
+  if (typeof p.assessment?.total === "number") {
+    if (p.assessment.total === 0) {
+      marks = "Absent";
+      isAbsent = true;
+    } else {
+      marks = p.assessment.total;
+    }
   }
-}
 
-return [
-  index + 1,
-  p.paperId,
-  p.paperTitle,
-  p.presenterName,
-  p.phone || "",
-  p.email || "",
-  { content: marks, styles: isAbsent ? { textColor: [220, 38, 38], fontStyle: "bold" } : {} },
-];
+  return [
+    index + 1,
+    p.paperId,
+    p.paperTitle,
+    p.presenterName,
+    p.phone || "",
+    p.email || "",
+    {
+      content: marks,
+      styles: isAbsent
+        ? { textColor: [220, 38, 38], fontStyle: "bold" }
+        : {},
+    },
+  ];
+}); // ✅ map CLOSED properly
 
+// ✅ autoTable called ONCE
+autoTable(doc, {
+  startY: y,
+  head: [[
+    "S.No",
+    "PaperID",
+    "Paper Title",
+    "Presenter",
+    "Phone",
+    "Email",
+    "Marks",
+  ]],
+  body: tableRows,
+  theme: "grid",
+  styles: {
+    font: "helvetica",
+    fontSize: 9,
+    cellPadding: 3,
+    valign: "middle",
+  },
+  headStyles: {
+    fillColor: [22, 163, 74],
+    textColor: 255,
+    fontStyle: "bold",
+  },
+  columnStyles: {
+    0: { cellWidth: 10 },
+    1: { cellWidth: 18 },
+    2: { cellWidth: 40 },
+    3: { cellWidth: 30 },
+    4: { cellWidth: 25 },
+    5: { cellWidth: 40 },
+    6: { cellWidth: 20 },
+  },
+  margin: { left: 14, right: 14 },
+  pageBreak: "auto",
+});
 
-  autoTable(doc, {
-    startY: y,
-    head: [[
-      "S.No",
-      "PaperID",
-      "Paper Title",
-      "Presenter",
-      "Phone",
-      "Email",
-      "Marks",
-    ]],
-    body: tableRows,
-    theme: "grid",
-    styles: {
-      font: "helvetica",
-      fontSize: 9,
-      cellPadding: 3,
-      valign: "middle",
-    },
-    headStyles: {
-      fillColor: [22, 163, 74],
-      textColor: 255,
-      fontStyle: "bold",
-    },
-    columnStyles: {
-      0: { cellWidth: 10 },
-      1: { cellWidth: 18 },
-      2: { cellWidth: 40 },
-      3: { cellWidth: 30 },
-      4: { cellWidth: 25 },
-      5: { cellWidth: 40 },
-      6: { cellWidth: 20 },
-    },
-    margin: { left: 14, right: 14 },
-    pageBreak: "auto",
-  });
 
   /* =========================
      FOOTER
