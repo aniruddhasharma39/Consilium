@@ -2619,7 +2619,7 @@ const exportParticipantsXLSX = () => {
 
 
 const exportParticipantsPDF = () => {
-  if (!filteredParticipants.length) {
+  if (!filteredParticipants || filteredParticipants.length === 0) {
     alert("No participants to export");
     return;
   }
@@ -2632,31 +2632,21 @@ const exportParticipantsPDF = () => {
   doc.setFont("helvetica", "normal");
 
   /* =========================
-     CARE HEADER (BRANDING)
+     HEADER (RAMSITA 2026)
   ========================= */
-  doc.setFillColor(240, 253, 244); // light green background
+  doc.setFillColor(240, 253, 244);
   doc.rect(0, 0, 210, 34, "F");
 
-  // CARE letters
-// RAMSITA 2026 heading
-doc.setFont("helvetica", "bold");
-doc.setFontSize(22);
-doc.setTextColor(21, 128, 61); // green theme
-doc.text("RAMSITA 2026", 14, 20);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(22);
+  doc.setTextColor(21, 128, 61);
+  doc.text("RAMSITA 2026", 14, 20);
 
-
-  // Full form
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  doc.setTextColor(75, 85, 99); // gray-600
-doc.text(
-  "Assessment Report",
-  14,
-  28
-);
+  doc.setTextColor(75, 85, 99);
+  doc.text("Assessment Report", 14, 28);
 
-
-  // Divider
   doc.setDrawColor(200, 200, 200);
   doc.line(14, 32, 196, 32);
 
@@ -2666,36 +2656,26 @@ doc.text(
   let y = 40;
 
   doc.setFontSize(10);
-  doc.setTextColor(31, 41, 55); // gray-800
+  doc.setTextColor(31, 41, 55);
 
-  doc.text(`Event: ${local.title}`, 14, y);
+  doc.text(`Event: ${local?.title || "-"}`, 14, y);
   y += 6;
 
-  doc.text(`Track: ${track.id} – ${track.title}`, 14, y);
+  doc.text(`Track: ${track?.id || "-"} – ${track?.title || "-"}`, 14, y);
   y += 6;
-
-  // Student Coordinator
-  doc.setFont("helvetica", "bold");
-  doc.text("Student Coordinator:", 14, y);
-  doc.setFont("helvetica", "normal");
-
-  const scText = studentCoordinator
-  ? `${studentCoordinator.name}, ${studentCoordinator.email}, ${studentCoordinator.phone}`
-  : "Not Assigned";
-
-
-  // Track-scoped Session Chairs (IMPORTANT FIX)
-  const trackSessionChairs = sessionChairs.filter(
-    (c) => String(c.trackId) === String(trackId)
-  );
 
   doc.setFont("helvetica", "bold");
   doc.text("Session Chairs:", 14, y);
   doc.setFont("helvetica", "normal");
 
-  const chairText = trackSessionChairs
-    .map((c) => `${c.name} (${c.type})`)
-    .join(", ");
+  const trackSessionChairs = (sessionChairs || []).filter(
+    (c) => String(c.trackId) === String(trackId)
+  );
+
+  const chairText =
+    trackSessionChairs.length > 0
+      ? trackSessionChairs.map((c) => `${c.name} (${c.type})`).join(", ")
+      : "Not Assigned";
 
   doc.text(chairText, 60, y, { maxWidth: 130 });
   y += 12;
@@ -2703,76 +2683,71 @@ doc.text(
   /* =========================
      PARTICIPANT TABLE
   ========================= */
-  /* =========================
-   PARTICIPANT TABLE
-========================= */
-const tableRows = filteredParticipants.map((p, index) => {
-  let marks = "Pending";
-  let isAbsent = false;
+  const tableRows = filteredParticipants.map((p, index) => {
+    let marks = "Pending";
+    let isAbsent = false;
 
-  if (typeof p.assessment?.total === "number") {
-    if (p.assessment.total === 0) {
-      marks = "Absent";
-      isAbsent = true;
-    } else {
-      marks = p.assessment.total;
+    if (typeof p?.assessment?.total === "number") {
+      if (p.assessment.total === 0) {
+        marks = "Absent";
+        isAbsent = true;
+      } else {
+        marks = p.assessment.total;
+      }
     }
-  }
 
-  return [
-    index + 1,
-    p.paperId,
-    p.paperTitle,
-    p.presenterName,
-    p.phone || "",
-    p.email || "",
-    {
-      content: marks,
-      styles: isAbsent
-        ? { textColor: [220, 38, 38], fontStyle: "bold" }
-        : {},
+    return [
+      index + 1,
+      p.paperId || "",
+      p.paperTitle || "",
+      p.presenterName || "",
+      p.phone || "",
+      p.email || "",
+      {
+        content: marks,
+        styles: isAbsent
+          ? { textColor: [220, 38, 38], fontStyle: "bold" }
+          : {},
+      },
+    ];
+  });
+
+  autoTable(doc, {
+    startY: y,
+    head: [[
+      "S.No",
+      "Paper ID",
+      "Paper Title",
+      "Presenter",
+      "Phone",
+      "Email",
+      "Marks",
+    ]],
+    body: tableRows,
+    theme: "grid",
+    styles: {
+      font: "helvetica",
+      fontSize: 9,
+      cellPadding: 3,
+      valign: "middle",
     },
-  ];
-}); // ✅ map CLOSED properly
-
-// ✅ autoTable called ONCE
-autoTable(doc, {
-  startY: y,
-  head: [[
-    "S.No",
-    "PaperID",
-    "Paper Title",
-    "Presenter",
-    "Phone",
-    "Email",
-    "Marks",
-  ]],
-  body: tableRows,
-  theme: "grid",
-  styles: {
-    font: "helvetica",
-    fontSize: 9,
-    cellPadding: 3,
-    valign: "middle",
-  },
-  headStyles: {
-    fillColor: [22, 163, 74],
-    textColor: 255,
-    fontStyle: "bold",
-  },
-  columnStyles: {
-    0: { cellWidth: 10 },
-    1: { cellWidth: 18 },
-    2: { cellWidth: 40 },
-    3: { cellWidth: 30 },
-    4: { cellWidth: 25 },
-    5: { cellWidth: 40 },
-    6: { cellWidth: 20 },
-  },
-  margin: { left: 14, right: 14 },
-  pageBreak: "auto",
-});
-
+    headStyles: {
+      fillColor: [22, 163, 74],
+      textColor: 255,
+      fontStyle: "bold",
+    },
+    columnStyles: {
+      0: { cellWidth: 10 },
+      1: { cellWidth: 18 },
+      2: { cellWidth: 40 },
+      3: { cellWidth: 30 },
+      4: { cellWidth: 25 },
+      5: { cellWidth: 40 },
+      6: { cellWidth: 20 },
+    },
+    margin: { left: 14, right: 14 },
+    pageBreak: "auto",
+  });
 
   /* =========================
      FOOTER
@@ -2781,7 +2756,7 @@ autoTable(doc, {
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
     doc.setFontSize(9);
-    doc.setTextColor(107, 114, 128); // gray-500
+    doc.setTextColor(107, 114, 128);
     doc.text(
       `Generated by CARE • Page ${i} of ${pageCount}`,
       105,
@@ -2794,9 +2769,10 @@ autoTable(doc, {
      SAVE FILE
   ========================= */
   doc.save(
-    `CARE_${track.id}_${track.title}_Final_Assessment_Report.pdf`
+    `CARE_${track?.id || "TRACK"}_${track?.title || "REPORT"}_Assessment_Report.pdf`
   );
 };
+
 
 const submissionUrl =
   selectedParticipant?.submissionLink
