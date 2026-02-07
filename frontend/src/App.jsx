@@ -2638,33 +2638,23 @@ const exportParticipantsPDF = () => {
   doc.rect(0, 0, 210, 34, "F");
 
   // CARE letters
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(22);
+// RAMSITA 2026 heading
+doc.setFont("helvetica", "bold");
+doc.setFontSize(22);
+doc.setTextColor(21, 128, 61); // green theme
+doc.text("RAMSITA 2026", 14, 20);
 
-  let x = 14;
-  const headerY = 20;
-
-  doc.setTextColor(21, 128, 61); // green-700
-  doc.text("C", x, headerY); x += 10;
-
-  doc.setTextColor(22, 163, 74); // green-600
-  doc.text("A", x, headerY); x += 10;
-
-  doc.setTextColor(34, 197, 94); // green-500
-  doc.text("R", x, headerY); x += 10;
-
-  doc.setTextColor(74, 222, 128); // green-400
-  doc.text("E", x, headerY);
 
   // Full form
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(75, 85, 99); // gray-600
-  doc.text(
-    "Conference Assessment and Review Engine",
-    14,
-    28
-  );
+doc.text(
+  "Assessment Report",
+  14,
+  28
+);
+
 
   // Divider
   doc.setDrawColor(200, 200, 200);
@@ -2714,21 +2704,28 @@ const exportParticipantsPDF = () => {
      PARTICIPANT TABLE
   ========================= */
   const tableRows = filteredParticipants.map((p, index) => {
-    const marks =
-      typeof p.assessment?.total === "number"
-        ? p.assessment.total
-        : "Pending";
+let marks = "Pending";
+let isAbsent = false;
 
-    return [
-      index + 1,
-      p.paperId,
-      p.paperTitle,
-      p.presenterName,
-      p.phone || "",
-      p.email || "",
-      marks,
-    ];
-  });
+if (typeof p.assessment?.total === "number") {
+  if (p.assessment.total === 0) {
+    marks = "Absent";
+    isAbsent = true;
+  } else {
+    marks = p.assessment.total;
+  }
+}
+
+return [
+  index + 1,
+  p.paperId,
+  p.paperTitle,
+  p.presenterName,
+  p.phone || "",
+  p.email || "",
+  { content: marks, styles: isAbsent ? { textColor: [220, 38, 38], fontStyle: "bold" } : {} },
+];
+
 
   autoTable(doc, {
     startY: y,
