@@ -325,22 +325,14 @@ const exportParticipantsPDF = () => {
   const headerY = 20;
 
   doc.setTextColor(21, 128, 61);
-  doc.text("C", x, headerY); x += 10;
+  doc.text("RAMSITA 2026", x, headerY); x += 10;
 
-  doc.setTextColor(22, 163, 74);
-  doc.text("A", x, headerY); x += 10;
-
-  doc.setTextColor(34, 197, 94);
-  doc.text("R", x, headerY); x += 10;
-
-  doc.setTextColor(74, 222, 128);
-  doc.text("E", x, headerY);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(75, 85, 99);
   doc.text(
-    "Conference Assessment and Review Engine",
+    "Assessment Report",
     14,
     28
   );
@@ -368,7 +360,7 @@ const exportParticipantsPDF = () => {
     const marks =
       typeof p.assessment?.total === "number"
         ? p.assessment.total
-        : "Pending";
+        : "Absent";
 
     return [
       p.trackRank,
