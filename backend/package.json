@@ -1,10 +1,11 @@
 {
-  "name": "care-backend",
+  "name": "consilium-backend",
   "version": "1.0.0",
   "type": "module",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "node --watch server.js"
   },
   "dependencies": {
     "cloudinary": "^1.41.0",

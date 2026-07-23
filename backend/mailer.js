@@ -28,7 +28,7 @@ export async function sendMail({ to, subject, html }) {
 
   return emailApi.sendTransacEmail({
     sender: {
-      name: "CARE System",
+      name: "Consilium",
       email: "s.aniruddha3993@gmail.com", // ✅ verify this email in Brevo
     },
     to: [{ email: to }],

@@ -179,7 +179,7 @@ const handleOtpChange = async (e, index) => {
       <div className="w-full max-w-xl bg-white/90 backdrop-blur-md border border-green-200 rounded-2xl shadow-xl p-10">
         {/* Logo */}
         <div className="text-center mb-8">
-{/* RAMSITA HEADER */}
+{/* Consilium HEADER */}
 <div className="mb-10 flex flex-col items-center gap-4 md:flex-row md:items-center md:justify-center relative">
   {/* Logo */}
   <img
@@ -192,7 +192,7 @@ const handleOtpChange = async (e, index) => {
   <h1 className="text-center text-2xl sm:text-3xl md:text-4xl font-extrabold
                  bg-gradient-to-r from-green-700 via-green-600 to-green-500
                  bg-clip-text text-transparent">
-    RAMSITA – 2026
+    Consilium
   </h1>
 </div>
 
@@ -347,7 +347,7 @@ const handleOtpChange = async (e, index) => {
 
         {/* Footer */}
         <div className="mt-8 text-center text-xs text-gray-500">
-  © 2026 RAMSITA — Towards Sustainable Research Evaluation
+  © {new Date().getFullYear()} Consilium
 </div>
 
       </div>
